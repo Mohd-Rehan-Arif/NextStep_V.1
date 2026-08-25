@@ -50,13 +50,33 @@ resources → generate today's tasks → track progress → adapt. Must feel lik
 - ✅ Roadmap timeline UI, Resources with filters, Progress (ring + pace + phase chart + assessment history), My Goal + restart.
 - ✅ Tested: backend 17/17 pytest pass; all frontend flows pass (testing agent iteration_1).
 
+## Implemented (2026-06 — Iteration 2: core intelligence + requested features)
+- ✅ **Deep reasoning goal creation** (`ai_service.generate_smart_roadmap`): a single gpt-5.4 pass infers
+  category → desired outcome → required skills → prerequisites → milestones → sequencing/time → today's tasks,
+  personalized by current level, deadline, target, available hours and weaknesses. Seeded SAT/JEE/NEET/Python
+  templates are passed as a base skeleton for the AI to adapt (weak areas front-loaded, time scaled to the
+  learner); custom goals are generated from scratch. Deterministic template/generic build remains the fallback.
+  Stores an `analysis` object (outcome, skills, prerequisites, strategy) surfaced to the coach.
+- ✅ Fixed `_extract_json` (greedy first-`{`…last-`}`) so large nested roadmap JSON parses reliably.
+- ✅ **Daily schedule + streak**: every completion is dated (`completions[]`); `summary` returns `streak`,
+  `completed_today`, and `today_date`. Streak = consecutive days with ≥1 completion (alive if today or yesterday).
+- ✅ **Live Resources**: AI-suggested fresh YouTube videos + articles per topic
+  (`GET /goals/{id}/topics/{topic_id}/resources`, cached per topic, `?refresh=true` to regenerate). YouTube links
+  are search URLs so they always resolve without an API key. Lazy-loaded in the Roadmap topic expansion.
+- ✅ **Multiple goals**: no more single-active constraint. `GET /goals` list, `POST /goals/{id}/focus`,
+  `focused_goal_id` on the user, delete reassigns focus. Sidebar goal switcher + new **Missions** page
+  (add / focus / open / delete). `/onboarding?new=1` lets an existing user add another mission.
+- ✅ **Progress burn-down**: `progress` returns `burndown[]`; Progress page shows a burn-down area chart + streak stat.
+- ✅ Coach context now includes streak + plan strategy.
+- ✅ Tested: backend 7/7 new pytest pass (prior 17 unaffected); frontend 7/7 new flows pass (testing agent iteration_2). No blocking issues.
+
 ## Backlog / Future Work
-- **P1**: Multiple concurrent goals per user; day-by-day scheduled plan (calendar) instead of single "today" pack.
-- **P1**: Persist per-day completion history for streaks and a real burn-down chart.
-- **P2**: Live resource enrichment (YouTube/search APIs) layered onto the existing resource data model.
+- **P2**: Cap or archive-on-request for accumulating active goals; soft-delete/undo for missions.
+- **P2**: TTL/auto-refresh for cached live resources so picks don't go stale.
+- **P2**: Real YouTube Data API drop-in (data model already supports it) if the user later provides a key.
 - **P2**: Richer adaptive engine (spaced repetition, difficulty scaling from assessment trends).
 - **P2**: More exam/skill templates (Gaokao, GRE, languages, design) — add to `templates.py` only.
-- **P2**: Migrate native `<select>` in the assessment dialog to shadcn Select (removes a harmless hydration warning).
+- **P3**: Silence the cosmetic Recharts `width(-1)` mount warning on the burn-down chart.
 
 ## Next Tasks
 - Await user feedback on the core Goal→Roadmap→Today's Mission experience, then iterate on the highest-value P1 items.

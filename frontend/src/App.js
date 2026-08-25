@@ -9,6 +9,7 @@ import Landing from "@/pages/Landing";
 import Onboarding from "@/pages/Onboarding";
 import Dashboard from "@/pages/Dashboard";
 import GoalPage from "@/pages/GoalPage";
+import MissionsPage from "@/pages/MissionsPage";
 import RoadmapPage from "@/pages/RoadmapPage";
 import TasksPage from "@/pages/TasksPage";
 import ResourcesPage from "@/pages/ResourcesPage";
@@ -28,6 +29,7 @@ function AppRouter() {
         <Route path="/onboarding" element={<Onboarding />} />
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/missions" element={<MissionsPage />} />
           <Route path="/goal" element={<GoalPage />} />
           <Route path="/roadmap" element={<RoadmapPage />} />
           <Route path="/tasks" element={<TasksPage />} />

@@ -79,6 +79,11 @@ export default function Dashboard() {
           <p className="mt-1.5 max-w-xl text-sm text-slate-500">{g.mission_subtitle}</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {summary.streak > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-mission-50 px-3 py-1 text-xs font-semibold text-mission-700" data-testid="dashboard-streak">
+              <Flame className="h-3.5 w-3.5" /> {summary.streak} day streak
+            </span>
+          )}
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium capitalize text-slate-600">{g.category}</span>
           {(g.target_score || g.target_outcome) && (
             <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">Target: {g.target_score || g.target_outcome}</span>
@@ -106,7 +111,10 @@ export default function Dashboard() {
                 </span>
                 <div>
                   <h2 className="font-display text-lg font-semibold text-slate-900">Today's Mission</h2>
-                  <p className="text-xs text-slate-500">{today.tasks.length} tasks · {budgetLabel} total</p>
+                  <p className="text-xs text-slate-500">
+                    {(summary.completed_today?.length || 0) > 0 && <span className="font-medium text-emerald-600">{summary.completed_today.length} done · </span>}
+                    {today.tasks.length} to go · {budgetLabel}
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">

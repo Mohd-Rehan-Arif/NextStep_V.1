@@ -26,19 +26,15 @@ def _chat(session_id, system_message):
 def _extract_json(text):
     if not text:
         return None
-    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)
-    raw = m.group(1) if m else None
-    if raw is None:
-        start = text.find("{")
-        end = text.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            raw = text[start:end + 1]
-    if raw is None:
-        return None
-    try:
-        return json.loads(raw)
-    except Exception:
-        return None
+    t = text.strip()
+    start = t.find("{")
+    end = t.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        try:
+            return json.loads(t[start:end + 1])
+        except Exception:
+            return None
+    return None
 
 
 async def generate_mission_copy(goal_context):
@@ -104,6 +100,124 @@ async def generate_custom_roadmap(req):
     except Exception as e:
         logger.warning(f"custom roadmap generation failed: {e}")
     return None
+
+
+async def generate_smart_roadmap(req, skeleton=None):
+    """Deep single reasoning pass: infer category -> outcome -> skills -> prerequisites ->
+    milestones -> sequencing/time -> personalized roadmap. For supported goals a seeded
+    template skeleton is provided to adapt; for others it is designed from scratch.
+    Returns a rich dict (analysis + mission copy + coach insight + phases) or None."""
+    system = (
+        "You are NextStep, an expert learning strategist and curriculum architect. "
+        "Given a learner's goal and profile, you REASON step by step: infer the goal category, "
+        "the concrete desired outcome, the required knowledge/skills, the prerequisites, then "
+        "organize everything into an ordered set of phases and milestones with realistic time "
+        "estimates, and finally what to do first. You PERSONALIZE aggressively: put the learner's "
+        "weak areas earlier and give them more time; scale total workload to their available hours "
+        "and deadline; start at the right depth for their current level; aim the plan at their target. "
+        "The result must feel tailor-made, never like a generic syllabus. "
+        "Prioritize high-quality FREE learning. Never guarantee any score or outcome. "
+        "Respond with ONLY a single JSON object, no prose."
+    )
+    profile = (
+        f"Goal (learner's words): {req.raw_goal}\n"
+        f"Detected type hint: {req.template_key} ({req.category})\n"
+        f"Current level: {req.current_level or req.experience or 'unknown'}\n"
+        f"Current score (if exam): {req.current_score or 'n/a'}\n"
+        f"Target: {req.target_score or req.target_outcome or req.desired_outcome or 'unspecified'}\n"
+        f"Deadline: {req.deadline or 'flexible'}\n"
+        f"Available time: {req.study_minutes_per_day} min/day, {req.days_per_week} days/week\n"
+        f"Weak areas to prioritize: {', '.join(req.weak_areas) if req.weak_areas else 'none specified'}\n"
+        f"Previous preparation: {req.previous_prep or 'n/a'}\n"
+        f"Preferred learning style: {req.learning_style or 'any'}\n"
+    )
+    if skeleton:
+        guide = (
+            "\nA proven, well-structured base curriculum for this goal is provided below. "
+            "ADAPT it to this learner — keep the overall phase arc, but reorder and re-weight "
+            "topics so weak areas come earlier, tune the minutes to fit their available hours and "
+            "deadline, adjust the starting depth for their level, and rewrite each 'why' so it is "
+            "specific to THIS learner. You may add or drop a topic when it clearly helps.\n"
+            f"BASE CURRICULUM:\n{skeleton}\n"
+        )
+    else:
+        guide = (
+            "\nDesign the roadmap from scratch: 3-4 phases progressing foundation -> mastery, "
+            "each with 1 milestone and 2-4 topics.\n"
+        )
+    prompt = (
+        f"LEARNER PROFILE:\n{profile}{guide}\n"
+        "Return JSON with EXACTLY this shape:\n"
+        '{"analysis":{"category":"exam|skill|language|other","desired_outcome":"one clear sentence",'
+        '"required_skills":["3-6 concrete skills"],"prerequisites":["1-4 prerequisites, may be \'none\'"],'
+        '"strategy":"2 sentences on how the plan is prioritized for THIS learner, naming their weak areas, '
+        'time budget and deadline"},'
+        '"mission_title":"punchy 3-7 words","mission_subtitle":"one motivating sentence, no guarantees",'
+        '"coach_insight":"2-3 sentences: exactly what to focus on first and why, grounded in the profile",'
+        '"phases":[{"name":"Phase name","description":"1 sentence","milestones":[{"title":"Milestone",'
+        '"topics":[{"title":"Topic","description":"1 sentence","minutes":60,"area":"short area label",'
+        '"why":"personalized 1 sentence"}]}]}]}\n'
+        "Keep each topic's minutes between 20 and 180. No hype, no guarantees."
+    )
+    try:
+        chat = _chat("smart-roadmap", system)
+        raw = await chat.send_message(UserMessage(text=prompt))
+        data = _extract_json(raw)
+        if data and data.get("phases"):
+            return data
+    except Exception as e:
+        logger.warning(f"smart roadmap generation failed: {e}")
+    return None
+
+
+async def suggest_live_resources(goal_summary, topic_title, topic_desc, area=""):
+    """Suggest a few fresh, real YouTube videos + articles for a topic (no live API).
+    Returns a list of {type, title, source, url, why}. Links are constructed to always resolve."""
+    system = (
+        "You are NextStep's resource scout. You recommend genuinely useful, well-known, FREE "
+        "learning content. Prefer reputable YouTube channels and respected sites. "
+        "Respond with ONLY a JSON object, no prose."
+    )
+    prompt = (
+        f"Learner mission: {goal_summary}\n"
+        f"Topic: {topic_title} ({area})\nWhat it covers: {topic_desc}\n\n"
+        "Suggest 3 YouTube videos and 2 articles that would genuinely help with THIS topic. "
+        "For videos, give the likely video title and the real channel name. "
+        "For articles, give the title and the site/source, plus a best-guess URL. "
+        "Return JSON: {\"videos\":[{\"title\":\"...\",\"channel\":\"...\",\"why\":\"1 short reason\"}],"
+        "\"articles\":[{\"title\":\"...\",\"source\":\"...\",\"url\":\"https://...\",\"why\":\"1 short reason\"}]}"
+    )
+    import urllib.parse
+    out = []
+    try:
+        chat = _chat("live-resources", system)
+        raw = await chat.send_message(UserMessage(text=prompt))
+        data = _extract_json(raw) or {}
+        for v in (data.get("videos") or [])[:3]:
+            title = str(v.get("title", "")).strip()
+            channel = str(v.get("channel", "")).strip()
+            if not title:
+                continue
+            q = urllib.parse.quote_plus(f"{title} {channel}".strip())
+            out.append({
+                "type": "video", "title": title, "source": channel or "YouTube",
+                "url": f"https://www.youtube.com/results?search_query={q}",
+                "why": str(v.get("why", ""))[:160], "is_free": True,
+            })
+        for a in (data.get("articles") or [])[:2]:
+            title = str(a.get("title", "")).strip()
+            if not title:
+                continue
+            url = str(a.get("url", "")).strip()
+            if not url.startswith("http"):
+                url = f"https://www.google.com/search?q={urllib.parse.quote_plus(title)}"
+            out.append({
+                "type": "article", "title": title, "source": str(a.get("source", "Article")),
+                "url": url, "why": str(a.get("why", ""))[:160], "is_free": True,
+            })
+    except Exception as e:
+        logger.warning(f"live resources failed: {e}")
+    return out
 
 
 COACH_SYSTEM = (

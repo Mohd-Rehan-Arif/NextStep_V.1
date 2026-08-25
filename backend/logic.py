@@ -186,6 +186,93 @@ def build_generic(user_id, req):
     return _assemble_goal(user_id, req, "skill", phases)
 
 
+def build_skeleton(template_key):
+    """Compact base-curriculum text handed to the AI to personalize (supported goals only)."""
+    tpl = TEMPLATES.get(template_key)
+    if not tpl:
+        return None
+    lines = []
+    for ph in tpl["phases"]:
+        lines.append(f"Phase: {ph['name']} — {ph['description']}")
+        for ms in ph["milestones"]:
+            lines.append(f"  Milestone: {ms['title']}")
+            for t in ms["topics"]:
+                lines.append(f"    Topic: {t['title']} [{t.get('area','general')}, ~{t['minutes']}m] — {t['description']}")
+    return "\n".join(lines)
+
+
+def area_resource_map(template_key):
+    """area -> ordered resource_keys, plus a '_all' fallback, from a seeded template."""
+    tpl = TEMPLATES.get(template_key)
+    amap, all_keys = {}, []
+    if not tpl:
+        return amap, all_keys
+    for ph in tpl["phases"]:
+        for ms in ph["milestones"]:
+            for t in ms["topics"]:
+                area = t.get("area", "general").lower()
+                for k in t.get("resource_keys", []):
+                    amap.setdefault(area, [])
+                    if k not in amap[area]:
+                        amap[area].append(k)
+                    if k not in all_keys:
+                        all_keys.append(k)
+    return amap, all_keys
+
+
+def build_from_smart(user_id, req, ai_json, template_key):
+    """Assemble a goal from the AI deep-reasoning roadmap, attaching curated resources by area
+    (for supported goals) and generating daily activities. Raises on malformed input."""
+    amap, all_keys = area_resource_map(template_key)
+    phases = []
+    for p_i, phase in enumerate(ai_json["phases"]):
+        milestones = []
+        for ms in phase.get("milestones", []):
+            topics_src = ms.get("topics", [])
+            topics = []
+            for t_i, t in enumerate(topics_src):
+                area = str(t.get("area", "core")).lower()
+                keys = list(amap.get(area, []))
+                if not keys and all_keys:
+                    keys = all_keys[:2]
+                keys = [k for k in keys if k in RESOURCES]
+                topic = {
+                    "title": t["title"],
+                    "description": t.get("description", ""),
+                    "minutes": max(20, min(180, int(t.get("minutes", 60)))),
+                    "area": area,
+                    "why": t.get("why", "A key step toward your goal."),
+                    "prereq": [],
+                    "resource_keys": keys,
+                }
+                is_last = t_i == len(topics_src) - 1
+                topics.append({
+                    "id": _uid("topic"), "title": topic["title"], "description": topic["description"],
+                    "estimated_minutes": topic["minutes"], "area": area, "why": topic["why"],
+                    "prerequisites": [], "resource_keys": keys,
+                    "activities": _build_activities(topic, is_last),
+                })
+            if topics:
+                milestones.append({"id": _uid("ms"), "title": ms.get("title", "Milestone"), "topics": topics})
+        if milestones:
+            phases.append({"id": _uid("phase"), "name": phase.get("name", f"Phase {p_i+1}"),
+                           "description": phase.get("description", ""), "order": p_i, "milestones": milestones})
+    if not phases:
+        raise ValueError("empty roadmap")
+    category = TEMPLATES.get(template_key, {}).get("category", req.category or "skill")
+    goal = _assemble_goal(user_id, req, category, phases)
+    analysis = ai_json.get("analysis") or {}
+    if analysis:
+        goal["analysis"] = analysis
+    if ai_json.get("mission_title"):
+        goal["mission_title"] = str(ai_json["mission_title"])[:90]
+    if ai_json.get("mission_subtitle"):
+        goal["mission_subtitle"] = str(ai_json["mission_subtitle"])[:140]
+    if ai_json.get("coach_insight"):
+        goal["coach_insight"] = str(ai_json["coach_insight"])[:600]
+    return goal
+
+
 def _assemble_goal(user_id, req, category, phases):
     now = datetime.now(timezone.utc)
     resources = _collect_resources(phases)
@@ -210,6 +297,9 @@ def _assemble_goal(user_id, req, category, phases):
         "phases": phases,
         "resources": resources,
         "completed_activities": [],
+        "completions": [],
+        "live_resources": {},
+        "analysis": None,
         "assessments": [],
         "adaptations": [],
         "mission_title": req.raw_goal[:80],
@@ -317,6 +407,72 @@ def today_plan(goal, minutes_override=None):
     return {"budget_minutes": budget, "total_minutes": total, "tasks": plan}
 
 
+def find_activity(goal, activity_id):
+    for ph, ms, tp in iter_topics(goal):
+        for a in tp["activities"]:
+            if a["id"] == activity_id:
+                return ph, ms, tp, a
+    return None, None, None, None
+
+
+def record_completion(goal, activity_id):
+    goal.setdefault("completions", [])
+    if any(c["activity_id"] == activity_id for c in goal["completions"]):
+        return
+    _, _, tp, a = find_activity(goal, activity_id)
+    if not a:
+        return
+    now = datetime.now(timezone.utc)
+    goal["completions"].append({
+        "activity_id": activity_id, "date": now.date().isoformat(), "ts": now.isoformat(),
+        "minutes": a["minutes"], "type": a["type"], "title": a["title"],
+        "topic_title": tp["title"] if tp else "",
+    })
+
+
+def remove_completion(goal, activity_id):
+    goal["completions"] = [c for c in goal.get("completions", []) if c["activity_id"] != activity_id]
+
+
+def compute_streak(goal):
+    dates = {c["date"] for c in goal.get("completions", [])}
+    if not dates:
+        return 0
+    today = date.today()
+    # Streak counts back from today; a completion yesterday (but not today) still keeps it alive.
+    if today.isoformat() not in dates and (today - timedelta(days=1)).isoformat() not in dates:
+        return 0
+    streak = 0
+    cursor = today if today.isoformat() in dates else today - timedelta(days=1)
+    while cursor.isoformat() in dates:
+        streak += 1
+        cursor -= timedelta(days=1)
+    return streak
+
+
+def completed_today_list(goal):
+    today = date.today().isoformat()
+    return [c for c in goal.get("completions", []) if c["date"] == today]
+
+
+def burndown_history(goal):
+    total = len(_all_activity_ids(goal))
+    comps = sorted(goal.get("completions", []), key=lambda c: c["date"])
+    by_day = {}
+    for c in comps:
+        by_day[c["date"]] = by_day.get(c["date"], 0) + 1
+    created = datetime.fromisoformat(goal["created_at"]).date().isoformat()
+    series = [{"date": created, "completed": 0, "remaining": total, "cumulative": 0}]
+    cum = 0
+    for d in sorted(by_day.keys()):
+        cum += by_day[d]
+        series.append({"date": d, "completed": by_day[d], "remaining": max(0, total - cum), "cumulative": cum})
+    today = date.today().isoformat()
+    if series[-1]["date"] != today:
+        series.append({"date": today, "completed": by_day.get(today, 0), "remaining": max(0, total - cum), "cumulative": cum})
+    return series
+
+
 def summary(goal, minutes_override=None):
     total_days, days_remaining = compute_days(goal)
     prog = progress(goal)
@@ -341,6 +497,10 @@ def summary(goal, minutes_override=None):
         },
         "progress": prog,
         "today": plan,
+        "today_date": date.today().isoformat(),
+        "streak": compute_streak(goal),
+        "completed_today": completed_today_list(goal),
+        "analysis": goal.get("analysis"),
         "coach_insight": goal.get("coach_insight"),
     }
 
@@ -406,6 +566,9 @@ def build_coach_context(goal):
     lines.append(f"Days remaining: {days_remaining} of {total_days}")
     lines.append(f"Progress: {prog['percent']}% ({prog['done_activities']}/{prog['total_activities']} tasks, {prog['completed_topics']}/{prog['total_topics']} topics)")
     lines.append(f"Pace: {pace['status']} (expected ~{pace['expected_percent']}%, actual {pace['actual_percent']}%)")
+    lines.append(f"Current streak: {compute_streak(goal)} day(s); tasks done today: {len(completed_today_list(goal))}")
+    if goal.get("analysis") and goal["analysis"].get("strategy"):
+        lines.append(f"Plan strategy: {goal['analysis']['strategy']}")
     if prog["current_topic"]:
         lines.append(f"Current focus: {prog['current_phase']} > {prog['current_milestone']} > {prog['current_topic']}")
     lines.append("Roadmap phases: " + " | ".join(

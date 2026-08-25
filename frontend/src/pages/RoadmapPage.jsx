@@ -4,17 +4,37 @@ import { useGoal } from "../context/GoalContext";
 import Loader from "../components/common/Loader";
 import { areaStyle, fmtMinutes, taskMeta } from "../lib/meta";
 import {
-  CheckCircle2, Circle, Lock, ChevronDown, Sparkles, ExternalLink, PlayCircle,
+  CheckCircle2, Lock, ChevronDown, Sparkles, ExternalLink, PlayCircle, Youtube, FileText, Loader2, Wand2,
 } from "lucide-react";
 
 export default function RoadmapPage() {
   const { goalId } = useGoal();
   const [goal, setGoal] = useState(null);
   const [expanded, setExpanded] = useState(() => new Set());
+  const [liveMap, setLiveMap] = useState({}); // topic_id -> {loading, items}
 
   useEffect(() => {
     api.get(`/goals/${goalId}`).then((res) => setGoal(res.data)).catch(() => setGoal(null));
   }, [goalId]);
+
+  const fetchLive = async (topicId, refresh = false) => {
+    setLiveMap((m) => ({ ...m, [topicId]: { loading: true, items: m[topicId]?.items || [] } }));
+    try {
+      const res = await api.get(`/goals/${goalId}/topics/${topicId}/resources${refresh ? "?refresh=true" : ""}`);
+      setLiveMap((m) => ({ ...m, [topicId]: { loading: false, items: res.data.resources || [] } }));
+    } catch {
+      setLiveMap((m) => ({ ...m, [topicId]: { loading: false, items: [] } }));
+    }
+  };
+
+  const onToggleTopic = (id) => {
+    setExpanded((prev) => {
+      const n = new Set(prev);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+    if (!liveMap[id]) fetchLive(id);
+  };
 
   const { statusMap, phasePct } = useMemo(() => {
     if (!goal) return { statusMap: {}, phasePct: {} };
@@ -38,13 +58,6 @@ export default function RoadmapPage() {
   }, [goal]);
 
   if (!goal) return <Loader full={false} label="Building your roadmap view…" />;
-
-  const toggle = (id) =>
-    setExpanded((prev) => {
-      const n = new Set(prev);
-      n.has(id) ? n.delete(id) : n.add(id);
-      return n;
-    });
 
   const StatusIcon = ({ status }) => {
     if (status === "done") return <CheckCircle2 className="h-5 w-5 text-emerald-500" aria-hidden="true" />;
@@ -98,7 +111,7 @@ export default function RoadmapPage() {
                               data-testid={`topic-${t.id}`}
                             >
                               <button
-                                onClick={() => toggle(t.id)}
+                                onClick={() => onToggleTopic(t.id)}
                                 className="flex w-full items-center gap-3 p-4 text-left"
                                 data-testid={`topic-toggle-${t.id}`}
                               >
@@ -152,6 +165,34 @@ export default function RoadmapPage() {
                                       </div>
                                     </>
                                   )}
+
+                                  {/* Fresh AI-suggested videos & articles */}
+                                  <div className="mt-4">
+                                    <div className="flex items-center justify-between">
+                                      <p className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-400">
+                                        <Wand2 className="h-3 w-3 text-brand-600" /> Fresh picks
+                                      </p>
+                                      <button onClick={() => fetchLive(t.id, true)} className="text-[10px] font-medium text-brand-700 hover:underline" data-testid={`live-refresh-${t.id}`}>Refresh</button>
+                                    </div>
+                                    {liveMap[t.id]?.loading ? (
+                                      <div className="mt-2 flex items-center gap-2 text-xs text-slate-400"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Finding fresh videos & articles…</div>
+                                    ) : liveMap[t.id]?.items?.length ? (
+                                      <div className="mt-2 space-y-1.5" data-testid={`live-resources-${t.id}`}>
+                                        {liveMap[t.id].items.map((r, ri) => (
+                                          <a key={ri} href={r.url} target="_blank" rel="noopener noreferrer" className="flex items-start gap-2 rounded-lg border border-slate-100 p-2 transition-colors hover:border-slate-300">
+                                            {r.type === "video" ? <Youtube className="mt-0.5 h-3.5 w-3.5 flex-none text-rose-500" /> : <FileText className="mt-0.5 h-3.5 w-3.5 flex-none text-slate-500" />}
+                                            <span className="min-w-0">
+                                              <span className="block truncate text-xs font-medium text-slate-800">{r.title}</span>
+                                              <span className="block text-[10px] text-slate-400">{r.source}{r.why ? ` · ${r.why}` : ""}</span>
+                                            </span>
+                                            <ExternalLink className="ml-auto mt-0.5 h-3 w-3 flex-none text-slate-300" />
+                                          </a>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <p className="mt-2 text-xs text-slate-400">No fresh picks found — try Refresh.</p>
+                                    )}
+                                  </div>
                                 </div>
                               )}
                             </div>

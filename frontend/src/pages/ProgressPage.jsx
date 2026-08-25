@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, Tooltip } from "recharts";
+import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Cell, Tooltip, AreaChart, Area, CartesianGrid } from "recharts";
 import api from "../lib/api";
 import { useGoal } from "../context/GoalContext";
 import Loader from "../components/common/Loader";
@@ -47,9 +47,10 @@ export default function ProgressPage() {
 
         {/* Stats + phases */}
         <div className="space-y-6 lg:col-span-8">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatCard icon={ListChecks} label="Tasks done" value={`${prog.done_activities}/${prog.total_activities}`} testid="stat-tasks-done" />
             <StatCard icon={Flame} label="Topics done" value={`${prog.completed_topics}/${prog.total_topics}`} testid="stat-topics-done" />
+            <StatCard icon={Flame} label="Streak" value={`${data.streak || 0}d`} hint={`${data.completed_today || 0} done today`} accent={data.streak ? "text-mission-600" : "text-slate-900"} testid="stat-streak" />
             <StatCard icon={CalendarClock} label="Days left" value={data.days_remaining} hint={`of ${data.total_days}`} testid="stat-days-left" />
           </div>
 
@@ -72,6 +73,28 @@ export default function ProgressPage() {
                     ))}
                   </Bar>
                 </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="font-display text-base font-semibold text-slate-900">Burn-down — tasks remaining</h2>
+            <p className="mt-1 text-xs text-slate-500">Watch the line fall as you complete tasks over time.</p>
+            <div className="mt-4 h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={(data.burndown || []).map((d) => ({ ...d, label: d.date.slice(5) }))} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="burn" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#4F46E5" stopOpacity={0.25} />
+                      <stop offset="100%" stopColor="#4F46E5" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eef0f2" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "#94a3b8" }} axisLine={false} tickLine={false} allowDecimals={false} />
+                  <Tooltip contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0", fontSize: 12 }} formatter={(v) => [v, "Tasks left"]} labelFormatter={(l) => `Date ${l}`} />
+                  <Area type="monotone" dataKey="remaining" stroke="#4F46E5" strokeWidth={2} fill="url(#burn)" />
+                </AreaChart>
               </ResponsiveContainer>
             </div>
           </div>

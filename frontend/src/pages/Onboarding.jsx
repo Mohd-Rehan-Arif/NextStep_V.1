@@ -60,14 +60,21 @@ export default function Onboarding() {
     };
   });
 
+  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const isNew = params.get("new") === "1";
+
   useEffect(() => {
+    if (isNew) {
+      setGate(false);
+      return;
+    }
     api.get("/goals/active")
       .then((res) => {
         if (res.data?.goal) navigate("/dashboard", { replace: true });
         else setGate(false);
       })
       .catch(() => setGate(false));
-  }, [navigate]);
+  }, [navigate, isNew]);
 
   const meta = TEMPLATE_META[form.template_key] || TEMPLATE_META.custom;
   const isExam = meta.category === "exam";
@@ -324,7 +331,7 @@ export default function Onboarding() {
           {/* Nav */}
           <div className="mt-8 flex items-center justify-between">
             <button
-              onClick={() => (step === 0 ? navigate("/") : setStep((s) => s - 1))}
+              onClick={() => (step === 0 ? navigate(isNew ? "/missions" : "/") : setStep((s) => s - 1))}
               data-testid="onboarding-back"
               className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900"
             >

@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 2 focused on the NEW capabilities: smart deep-reasoning goal creation (SAT + custom watercolor), multiple goals + focus switcher, Missions page, daily streak / completed_today, burn-down chart, live per-topic AI resources, and delete→reassign focus. Backend: 7/7 new pytest cases pass (test_new_features.py) + prior iter1 suite still there. Frontend: 7/7 Playwright checks pass — goal switcher swaps focus and Dashboard mission-title updates; Missions page lists cards with focus/open/delete, delete-confirm dialog removes a card; /onboarding?new=1 bypasses the redirect for the seeded user with existing goals; completing a task shows dashboard-streak pill and sidebar-streak; Roadmap topic expansion lazy-loads live-resources-<id> with real links + live-refresh-<id> control; Progress page renders stat-streak + burn-down AreaChart (svg present).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/progress burn-down chart", "issues": ["Recharts logs 'width(-1) and height(-1)' warnings on first mount (ResponsiveContainer has 0-size parent for a tick). Rendered fine after mount, but noise in console. Consider setting an explicit minHeight or wrapping in a sized div."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iter2_new.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: silence Recharts 'width(-1) height(-1)' warning on /progress by giving the ResponsiveContainer a fixed height or min-height wrapper."
+  ],
+  "critical_code_review_comments": [
+    "goals.py create_goal still archives previous active goals implicitly (via focused switch) but list_goals filters status:'active' — new focused goal is inserted with status active, older goals remain active. This is by design for multi-goal, but there is no upper bound → user could accumulate many active goals. Consider a cap or archive-on-request.",
+    "goals.py delete_goal is a hard delete (db.goals.delete_one) plus coach messages purge — no soft-delete/undo. Consistent with UX 'Mission removed' toast but destructive.",
+    "goals.py topic_live_resources persists items to goal.live_resources[topic_id] without a TTL — resources could go stale. ?refresh=true works, but consider an implicit staleness (e.g. age >7d) to auto-refresh.",
+    "ai_service.suggest_live_resources returns YouTube *search* URLs (search_query=…) which is intentional per problem statement (no API key needed) — not a bug.",
+    "logic.summary now returns streak/completed_today/analysis/today_date; older pre-existing goals lack completions[] and analysis — reads defensively (compute_streak/completed_today_list default to [] safely). Verified: seed's older SAT goal loads without error.",
+    "Layout.jsx GoalSwitcher menu closes on outside-click? Verify — during test it stayed responsive after clicking a switch item and the URL/title updated correctly."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_new_features.py"
+  ],
+  "success_rate": {"backend": "100% (7/7 new + prior 17 unaffected)", "frontend": "100% (7/7 new flows)"},
+  "test_credentials": "Seed: user_id='test-user-seed', session_token='test_session_seed'. New tests create a fresh throwaway user via mongosh per class and clean up.",
+  "seed_data_creation": "test_new_features.py creates a fresh user + session per class-scope fixture and tears down all goals/sessions/coach messages on exit. UI delete test removed one seed mission (Missions cards went 3→2); seed still has 2 active goals afterward — main agent may re-seed to 3 if desired but not required.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New feature tests live at /app/backend/tests/test_new_features.py — grouped in a single class (TestIter2NewFeatures) on purpose so pytest-xdist loadscope pins them to one worker (they share sat_gid/watercolor_gid class attrs). Do NOT split into multiple classes without re-seeding shared state. Playwright: seed test user session cookie via domain roadmap-hub-49.preview.emergentagent.com; the seed user now has 2 active goals (SAT + Watercolor) — regenerate a 3rd if you need multi-goal switcher regression.",
+  "rca of the issue": "No blocking bugs. Recharts warning is cosmetic; all NEW features (smart-roadmap analysis, phase arc, weak-area surfacing, custom AI topics, goals list, focus switch, streak, completed_today, burndown, live resources cached/refresh, delete→reassign) function end-to-end on both backend API and UI."
+}

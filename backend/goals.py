@@ -30,35 +30,76 @@ async def _save(goal):
 @goals_router.post("/goals")
 async def create_goal(req: OnboardingRequest, user=Depends(get_current_user)):
     from templates import TEMPLATES
-    if req.template_key in TEMPLATES:
-        goal = logic.build_from_template(user["user_id"], req)
-    else:
-        ai_roadmap = await ai_service.generate_custom_roadmap(req)
-        goal = logic.build_from_ai(user["user_id"], req, ai_roadmap) if ai_roadmap \
+    template_key = req.template_key if req.template_key in TEMPLATES else None
+    skeleton = logic.build_skeleton(template_key) if template_key else None
+
+    # Deep single reasoning pass (category -> outcome -> skills -> prereqs -> milestones -> time -> tasks).
+    ai_json = await ai_service.generate_smart_roadmap(req, skeleton)
+    goal = None
+    if ai_json:
+        try:
+            goal = logic.build_from_smart(user["user_id"], req, ai_json, template_key or req.template_key)
+        except Exception as e:
+            logger.warning(f"smart assemble failed, falling back: {e}")
+            goal = None
+
+    if goal is None:
+        # Reliable deterministic fallback.
+        goal = logic.build_from_template(user["user_id"], req) if template_key \
             else logic.build_generic(user["user_id"], req)
+        ctx = logic.build_coach_context(goal)
+        copy = await ai_service.generate_mission_copy(ctx)
+        if copy:
+            goal["mission_title"] = copy["mission_title"]
+            goal["mission_subtitle"] = copy["mission_subtitle"]
+            if copy.get("coach_insight"):
+                goal["coach_insight"] = copy["coach_insight"]
 
-    # Personalize mission copy + first coach insight (best-effort).
-    ctx = logic.build_coach_context(goal)
-    copy = await ai_service.generate_mission_copy(ctx)
-    if copy:
-        goal["mission_title"] = copy["mission_title"]
-        goal["mission_subtitle"] = copy["mission_subtitle"]
-        if copy.get("coach_insight"):
-            goal["coach_insight"] = copy["coach_insight"]
-
-    # Archive any previous active goals for this user (one active goal in MVP).
-    await db.goals.update_many(
-        {"user_id": user["user_id"], "status": "active"}, {"$set": {"status": "archived"}})
     await db.goals.insert_one({**goal})
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"focused_goal_id": goal["goal_id"]}})
     return logic.summary(goal)
+
+
+@goals_router.get("/goals")
+async def list_goals(user=Depends(get_current_user)):
+    goals = await db.goals.find(
+        {"user_id": user["user_id"], "status": "active"}, {"_id": 0}
+    ).sort("created_at", -1).to_list(50)
+    focused = user.get("focused_goal_id")
+    out = []
+    for g in goals:
+        prog = logic.progress(g)
+        _, days_remaining = logic.compute_days(g)
+        out.append({
+            "id": g["goal_id"], "mission_title": g["mission_title"], "category": g["category"],
+            "template_key": g["template_key"], "raw_goal": g["raw_goal"],
+            "target": g.get("target_score") or g.get("target_outcome"),
+            "percent": prog["percent"], "days_remaining": days_remaining,
+            "streak": logic.compute_streak(g), "is_focused": g["goal_id"] == focused,
+        })
+    return {"goals": out, "focused_goal_id": focused}
 
 
 @goals_router.get("/goals/active")
 async def active_goal(user=Depends(get_current_user)):
-    goal = await db.goals.find_one(
-        {"user_id": user["user_id"], "status": "active"}, {"_id": 0}, sort=[("created_at", -1)])
+    focused_id = user.get("focused_goal_id")
+    goal = None
+    if focused_id:
+        goal = await db.goals.find_one({"goal_id": focused_id, "user_id": user["user_id"], "status": "active"}, {"_id": 0})
+    if not goal:
+        goal = await db.goals.find_one(
+            {"user_id": user["user_id"], "status": "active"}, {"_id": 0}, sort=[("created_at", -1)])
+        if goal:
+            await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"focused_goal_id": goal["goal_id"]}})
     if not goal:
         return {"goal": None}
+    return logic.summary(goal)
+
+
+@goals_router.post("/goals/{goal_id}/focus")
+async def focus_goal(goal_id: str, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"focused_goal_id": goal_id}})
     return logic.summary(goal)
 
 
@@ -92,6 +133,9 @@ async def get_progress(goal_id: str, user=Depends(get_current_user)):
         "assessments": goal.get("assessments", []),
         "study_minutes_per_day": goal["study_minutes_per_day"],
         "created_at": goal["created_at"],
+        "burndown": logic.burndown_history(goal),
+        "streak": logic.compute_streak(goal),
+        "completed_today": len(logic.completed_today_list(goal)),
     }
 
 
@@ -121,11 +165,35 @@ async def complete_activity(goal_id: str, activity_id: str,
     completed = set(goal["completed_activities"])
     if req.done:
         completed.add(activity_id)
+        logic.record_completion(goal, activity_id)
     else:
         completed.discard(activity_id)
+        logic.remove_completion(goal, activity_id)
     goal["completed_activities"] = list(completed)
     await _save(goal)
     return logic.summary(goal)
+
+
+@goals_router.get("/goals/{goal_id}/topics/{topic_id}/resources")
+async def topic_live_resources(goal_id: str, topic_id: str, refresh: bool = False,
+                               user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    cache = goal.get("live_resources") or {}
+    if not refresh and topic_id in cache:
+        return {"resources": cache[topic_id], "cached": True}
+    topic = None
+    for _, _, tp in logic.iter_topics(goal):
+        if tp["id"] == topic_id:
+            topic = tp
+            break
+    if not topic:
+        raise HTTPException(status_code=404, detail="Topic not found")
+    ctx = f"{goal['mission_title']} — {goal['raw_goal']}"
+    items = await ai_service.suggest_live_resources(ctx, topic["title"], topic.get("description", ""), topic.get("area", ""))
+    cache[topic_id] = items
+    goal["live_resources"] = cache
+    await _save(goal)
+    return {"resources": items, "cached": False}
 
 
 @goals_router.post("/goals/{goal_id}/assessments")
@@ -163,4 +231,9 @@ async def adapt(goal_id: str, req: AdaptRequest, user=Depends(get_current_user))
 async def delete_goal(goal_id: str, user=Depends(get_current_user)):
     await db.goals.delete_one({"goal_id": goal_id, "user_id": user["user_id"]})
     await db.coach_messages.delete_many({"goal_id": goal_id})
+    if user.get("focused_goal_id") == goal_id:
+        nxt = await db.goals.find_one(
+            {"user_id": user["user_id"], "status": "active"}, {"_id": 0}, sort=[("created_at", -1)])
+        await db.users.update_one(
+            {"user_id": user["user_id"]}, {"$set": {"focused_goal_id": nxt["goal_id"] if nxt else None}})
     return {"ok": True}
