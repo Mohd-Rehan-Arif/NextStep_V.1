@@ -2,14 +2,16 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   Compass, ArrowRight, Route, ListChecks, Sparkles, TrendingUp,
-  GraduationCap, Code2, FlaskConical, Calculator,
+  GraduationCap, Code2, Calculator, Briefcase, Languages, Palette,
 } from "lucide-react";
 
 const EXAMPLES = [
   { icon: Calculator, text: "I want to score 1500+ on the SAT in 4 months", tag: "SAT" },
-  { icon: GraduationCap, text: "I want to prepare for JEE Main", tag: "JEE" },
-  { icon: FlaskConical, text: "I want to crack NEET this year", tag: "NEET" },
+  { icon: GraduationCap, text: "I want to prepare for an exam", tag: "Exam" },
   { icon: Code2, text: "I want to learn Python in 90 days", tag: "Python" },
+  { icon: Briefcase, text: "I want to learn how to start a business", tag: "Business" },
+  { icon: Languages, text: "I want to become conversational in Spanish", tag: "Spanish" },
+  { icon: Palette, text: "I want to learn UI/UX design", tag: "Design" },
 ];
 
 const FEATURES = [
