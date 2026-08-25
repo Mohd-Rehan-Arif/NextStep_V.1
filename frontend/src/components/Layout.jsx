@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, Navigate, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Target, GitBranch, ListChecks, Library, MessageSquareText,
-  TrendingUp, Compass, LogOut, Menu, X, Rocket, ChevronsUpDown, Check, Plus, Flame,
+  TrendingUp, Compass, LogOut, Menu, X, Rocket, ChevronsUpDown, Check, Plus, Flame, Dumbbell,
 } from "lucide-react";
 import api from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -16,6 +16,7 @@ const NAV = [
   { to: "/roadmap", label: "Roadmap", Icon: GitBranch },
   { to: "/tasks", label: "Today's Tasks", Icon: ListChecks },
   { to: "/resources", label: "Resources", Icon: Library },
+  { to: "/practice", label: "Practice", Icon: Dumbbell },
   { to: "/coach", label: "AI Coach", Icon: MessageSquareText },
   { to: "/progress", label: "Progress", Icon: TrendingUp },
 ];

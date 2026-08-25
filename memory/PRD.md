@@ -80,6 +80,21 @@ resources → generate today's tasks → track progress → adapt. Must feel lik
   "Reopen an archived mission" panel so learners can restore any archived mission.
 - ✅ Tested: backend 7/7 archive/reopen pytest pass (prior suites unaffected); frontend 100% archive/reopen + recovery flows pass (testing agent iteration_3). No issues.
 
+## Implemented (2026-06 — Iteration 4: Resource Manager fix + Practice)
+- ✅ **Topic-based Resource Manager**: `GET /goals/{id}/topics/{topic_id}/resources` returns resources **categorized**
+  into Courses / Videos / Books / Practice / Articles / Tools, merging curated seeded resources with AI-suggested
+  (gpt-5.4) picks so every category is populated. Each item has a source, a "why it was chosen" rationale, and a
+  working URL; video links resolve on YouTube (direct `watch?v=` when known, else a precise search URL). Cached per
+  topic with `?refresh=true`.
+- ✅ Resources page rebuilt: topic selector, category filter chips with counts, cards with rationale, and a Refresh action.
+- ✅ **Practice section** (new nav + page): `GET /goals/{id}/topics/{topic_id}/practice` generates **Flashcards**
+  (flip to reveal) and **MCQs**. MCQ feedback marks the chosen option and the correct one, and on a wrong answer
+  explains why the chosen answer is wrong, what the correct answer is and why, and highlights the key concept.
+- ✅ Roadmap "Fresh picks" updated to the categorized response (video + article), no regression.
+- ✅ Tested: backend 8/8 pytest pass; frontend 100% (all 6 categories render, YouTube video links, MCQ right/wrong
+  feedback + key concept, retry) (testing agent iteration_4). One minor `cached` serialization bug fixed; stale
+  iteration-2 resource test updated to the new contract.
+
 ## Backlog / Future Work
 - **P2**: Optional cap on the number of active goals; undo for permanent delete.
 - **P2**: TTL/auto-refresh for cached live resources so picks don't go stale.

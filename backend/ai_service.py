@@ -5,6 +5,7 @@ import os
 import re
 import json
 import logging
+import urllib.parse
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
 
@@ -218,6 +219,127 @@ async def suggest_live_resources(goal_summary, topic_title, topic_desc, area="")
     except Exception as e:
         logger.warning(f"live resources failed: {e}")
     return out
+
+
+RESOURCE_CATEGORIES = ["course", "video", "book", "practice", "article", "tool"]
+
+
+def _norm_url(item, kind):
+    url = str(item.get("url", "")).strip()
+    title = str(item.get("title", "")).strip()
+    source = str(item.get("source", "") or item.get("channel", "")).strip()
+    if kind == "video":
+        vid = str(item.get("video_id", "")).strip()
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", vid):
+            return f"https://www.youtube.com/watch?v={vid}"
+        if "youtube.com/watch" in url or "youtu.be/" in url:
+            return url
+        q = urllib.parse.quote_plus(f"{title} {source}".strip())
+        return f"https://www.youtube.com/results?search_query={q}"
+    if url.startswith("http"):
+        return url
+    return f"https://www.google.com/search?q={urllib.parse.quote_plus(title)}"
+
+
+async def suggest_topic_resources(goal_summary, topic_title, topic_desc, area=""):
+    """Return categorized, mostly-free resources for a topic:
+    {course:[...], video:[...], book:[...], practice:[...], article:[...], tool:[...]}.
+    Each item: {type, title, source, url, why, is_free}."""
+    system = (
+        "You are NextStep's resource scout. You recommend genuinely useful, real, mostly-FREE learning "
+        "content from reputable sources. Respond with ONLY a JSON object, no prose."
+    )
+    prompt = (
+        f"Learner mission: {goal_summary}\n"
+        f"Topic: {topic_title} ({area})\nWhat it covers: {topic_desc}\n\n"
+        "Suggest concrete, real resources for THIS topic across six categories. Fill EVERY category with "
+        "1-3 genuinely relevant items. For each item give: title, source (platform / author / YouTube channel), "
+        "url, and why (one short, specific reason it was chosen). "
+        "For a 'video', prefer a real YouTube lecture: include the channel in 'source' and, if you are confident, "
+        "an 11-character YouTube 'video_id'; otherwise omit video_id. "
+        "Return JSON exactly: {\"course\":[{\"title\":\"\",\"source\":\"\",\"url\":\"\",\"why\":\"\"}],"
+        "\"video\":[{\"title\":\"\",\"source\":\"\",\"video_id\":\"\",\"url\":\"\",\"why\":\"\"}],"
+        "\"book\":[{\"title\":\"\",\"source\":\"\",\"url\":\"\",\"why\":\"\"}],"
+        "\"practice\":[{\"title\":\"\",\"source\":\"\",\"url\":\"\",\"why\":\"\"}],"
+        "\"article\":[{\"title\":\"\",\"source\":\"\",\"url\":\"\",\"why\":\"\"}],"
+        "\"tool\":[{\"title\":\"\",\"source\":\"\",\"url\":\"\",\"why\":\"\"}]}"
+    )
+    out = {c: [] for c in RESOURCE_CATEGORIES}
+    try:
+        chat = _chat("topic-resources", system)
+        raw = await chat.send_message(UserMessage(text=prompt))
+        data = _extract_json(raw) or {}
+        for cat in RESOURCE_CATEGORIES:
+            for it in (data.get(cat) or [])[:3]:
+                title = str(it.get("title", "")).strip()
+                if not title:
+                    continue
+                out[cat].append({
+                    "type": cat, "title": title,
+                    "source": str(it.get("source", "") or it.get("channel", "")).strip() or cat.title(),
+                    "url": _norm_url(it, cat), "why": str(it.get("why", ""))[:200], "is_free": True,
+                })
+    except Exception as e:
+        logger.warning(f"topic resources failed: {e}")
+    return out
+
+
+async def generate_practice(goal_summary, topic_title, topic_desc, area=""):
+    """Return {flashcards:[{front,back}], mcqs:[{question,options[4],correct_index,key_concept,
+    explanation,option_explanations[4]}]} for a topic."""
+    system = (
+        "You are NextStep's expert tutor. You write accurate, exam-quality study material. "
+        "Respond with ONLY a JSON object, no prose."
+    )
+    prompt = (
+        f"Learner mission: {goal_summary}\n"
+        f"Topic: {topic_title} ({area})\nWhat it covers: {topic_desc}\n\n"
+        "Create study material for THIS topic:\n"
+        "1) 5 flashcards: {front: a term/prompt/question, back: a concise, correct answer}.\n"
+        "2) 4 multiple-choice questions. Each MCQ has EXACTLY 4 options and:\n"
+        "   - question\n   - options (array of 4)\n   - correct_index (0-3)\n"
+        "   - key_concept: the core idea/skill the question tests (short phrase)\n"
+        "   - explanation: why the correct option is correct\n"
+        "   - option_explanations: array of 4 strings, ONE per option in order — for the correct option say why "
+        "it is right; for each wrong option say specifically why it is wrong (the misconception).\n"
+        "Return JSON: {\"flashcards\":[{\"front\":\"\",\"back\":\"\"}],"
+        "\"mcqs\":[{\"question\":\"\",\"options\":[\"\",\"\",\"\",\"\"],\"correct_index\":0,"
+        "\"key_concept\":\"\",\"explanation\":\"\",\"option_explanations\":[\"\",\"\",\"\",\"\"]}]}"
+    )
+    result = {"flashcards": [], "mcqs": []}
+    try:
+        chat = _chat("practice", system)
+        raw = await chat.send_message(UserMessage(text=prompt))
+        data = _extract_json(raw) or {}
+        for fc in (data.get("flashcards") or [])[:6]:
+            front = str(fc.get("front", "")).strip()
+            back = str(fc.get("back", "")).strip()
+            if front and back:
+                result["flashcards"].append({"front": front, "back": back})
+        for q in (data.get("mcqs") or [])[:6]:
+            opts = [str(o).strip() for o in (q.get("options") or []) if str(o).strip()]
+            if len(opts) < 2 or not str(q.get("question", "")).strip():
+                continue
+            opts = opts[:4]
+            ci = q.get("correct_index", 0)
+            try:
+                ci = int(ci)
+            except Exception:
+                ci = 0
+            ci = max(0, min(len(opts) - 1, ci))
+            exps = [str(e) for e in (q.get("option_explanations") or [])]
+            while len(exps) < len(opts):
+                exps.append("")
+            result["mcqs"].append({
+                "question": str(q["question"]).strip(),
+                "options": opts, "correct_index": ci,
+                "key_concept": str(q.get("key_concept", ""))[:160],
+                "explanation": str(q.get("explanation", ""))[:400],
+                "option_explanations": exps[:len(opts)],
+            })
+    except Exception as e:
+        logger.warning(f"practice generation failed: {e}")
+    return result
 
 
 COACH_SYSTEM = (

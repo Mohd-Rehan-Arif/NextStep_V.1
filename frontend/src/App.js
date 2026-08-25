@@ -13,6 +13,7 @@ import MissionsPage from "@/pages/MissionsPage";
 import RoadmapPage from "@/pages/RoadmapPage";
 import TasksPage from "@/pages/TasksPage";
 import ResourcesPage from "@/pages/ResourcesPage";
+import PracticePage from "@/pages/PracticePage";
 import CoachPage from "@/pages/CoachPage";
 import ProgressPage from "@/pages/ProgressPage";
 
@@ -34,6 +35,7 @@ function AppRouter() {
           <Route path="/roadmap" element={<RoadmapPage />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/resources" element={<ResourcesPage />} />
+          <Route path="/practice" element={<PracticePage />} />
           <Route path="/coach" element={<CoachPage />} />
           <Route path="/progress" element={<ProgressPage />} />
         </Route>

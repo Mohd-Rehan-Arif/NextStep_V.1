@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 4 verified the categorized live-resources + new practice (flashcards/MCQ) endpoints and their pages end-to-end. Backend: 8/8 pytest cases pass in test_resources_practice.py — GET /goals/{id}/topics/{tid}/resources returns {topic, resources{course,video,book,practice,article,tool}, cached}; every category is populated for the SAT foundation topic (3/3/2/3/4/4), every item has type/title/source/url(http)/why/is_free, and all video URLs point to youtube.com; ?refresh=true returns cached:false; a repeat call returns cached:true; 404 for unknown topic; 401 without auth. Practice endpoint returns 5 flashcards ({front,back}) and 4 MCQs each with question, 4 options, correct_index in 0..3, key_concept, explanation, and option_explanations (one per option). Fixed one backend bug found during testing (see below). Frontend Playwright: /resources shows the topic select (defaults to first topic), all 6 category chips with correct counts (Courses 3, Videos 3, Books 2, Practice 3, Articles 4, Tools 4), a populated resources-grid with all 19 cards showing source + Sparkles 'why' box, filter chips correctly narrow to one type only, 'Watch on YouTube' text present, and Refresh picks re-fetches. /practice shows topic select, Flashcards tab renders 5 cards that flip on click, MCQs tab renders 4 questions with 4 options each; selecting a wrong option reveals mcq-<i>-feedback that marks the chosen option red (border-rose-400 bg-rose-50) + correct option green (border-emerald-500 bg-emerald-50) and shows 'Why <chosen> is wrong', the correct answer + why, and the Key concept; Try again resets the state; selecting the correct option shows 'Correct!' with explanation + key concept. RoadmapPage.fetchLive now correctly flattens video+article from the categorized response — no regression.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/goals/{id}/topics/{tid}/practice", "issue": "was_cached leaked a truthy list into the JSON response ('cached' field was the flashcards array instead of true) because `(pset.get('flashcards') or pset.get('mcqs'))` returned the list, not a bool. Fixed in goals.py by wrapping in bool()."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ResourcesPage / PracticePage (topic select)", "issues": ["React hydration warning in console: '<span> cannot be a child of <option>'. This appears to originate from the build-time dev instrumentation wrapping dynamic expressions in <span style='display:contents'> (x-file-name attributes present), not from app code. Not user-visible, but noisy in console."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_resources_practice.py",
+    "/app/test_reports/pytest/iter4_resources.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "goals.py topic_practice: was_cached previously depended on Python's 'and' short-circuit returning the last truthy operand, which leaked a list into the response's boolean 'cached' field. Fixed to bool(). Consider a similar defensive bool() cast in topic_resources for future safety (already correct today because it ends with any()).",
+    "RoadmapPage.fetchLive flattens only video+article from the new categorized response for the 'Fresh picks' surface. That matches the spec, but it silently discards courses/books/practice/tools even when curated ones exist on the topic — worth surfacing at least a small link to the full Resources page from each expanded topic row.",
+    "The dev-instrumentation-injected <span> inside <option> triggers a React hydration warning on every page with a topic <select>. If this is coming from an Emergent build transformer it should exempt <option> children."
+  ],
+  "updated_files": [
+    "/app/backend/goals.py",
+    "/app/backend/tests/test_resources_practice.py"
+  ],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (resources + practice + wrong/correct MCQ feedback + retry)"},
+  "test_credentials": "Seed user user_id='test-user-seed', session_token='test_session_seed' — SAT goal goal_4d284243a4 focused; topic_8c886458fc (Digital SAT Format & Strategy) used for the tests.",
+  "seed_data_creation": "None new. Practice/live_resources caches for topic_8c886458fc are now populated on the seed goal (side effect of testing).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend tests for categorized resources + practice live at /app/backend/tests/test_resources_practice.py; they reuse the seed session (no per-test user needed). If you regenerate content, use ?refresh=true. Iter2's older test_new_features.py::test_06_live_resources_cache_and_refresh still asserts the OLD flat-list shape and will fail if run against current API — recommend main agent update it (or delete, since iter4 tests cover the new contract).",
+  "rca of the issue": "goals.py:262 used `pset.get('flashcards') or pset.get('mcqs')` which returns the list itself (truthy) not True; assigned to `was_cached` and serialized into the response's 'cached' field. Frontend never checked the exact value, so this went unnoticed. Fix: cast to bool()."
+}

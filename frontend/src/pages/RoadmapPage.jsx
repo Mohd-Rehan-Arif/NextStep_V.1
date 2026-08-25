@@ -21,7 +21,9 @@ export default function RoadmapPage() {
     setLiveMap((m) => ({ ...m, [topicId]: { loading: true, items: m[topicId]?.items || [] } }));
     try {
       const res = await api.get(`/goals/${goalId}/topics/${topicId}/resources${refresh ? "?refresh=true" : ""}`);
-      setLiveMap((m) => ({ ...m, [topicId]: { loading: false, items: res.data.resources || [] } }));
+      const r = res.data.resources || {};
+      const items = [...(r.video || []), ...(r.article || [])];
+      setLiveMap((m) => ({ ...m, [topicId]: { loading: false, items } }));
     } catch {
       setLiveMap((m) => ({ ...m, [topicId]: { loading: false, items: [] } }));
     }

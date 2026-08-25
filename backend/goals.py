@@ -207,12 +207,9 @@ async def complete_activity(goal_id: str, activity_id: str,
 
 
 @goals_router.get("/goals/{goal_id}/topics/{topic_id}/resources")
-async def topic_live_resources(goal_id: str, topic_id: str, refresh: bool = False,
-                               user=Depends(get_current_user)):
+async def topic_resources(goal_id: str, topic_id: str, refresh: bool = False,
+                          user=Depends(get_current_user)):
     goal = await _get_goal_or_404(goal_id, user)
-    cache = goal.get("live_resources") or {}
-    if not refresh and topic_id in cache:
-        return {"resources": cache[topic_id], "cached": True}
     topic = None
     for _, _, tp in logic.iter_topics(goal):
         if tp["id"] == topic_id:
@@ -220,12 +217,61 @@ async def topic_live_resources(goal_id: str, topic_id: str, refresh: bool = Fals
             break
     if not topic:
         raise HTTPException(status_code=404, detail="Topic not found")
-    ctx = f"{goal['mission_title']} — {goal['raw_goal']}"
-    items = await ai_service.suggest_live_resources(ctx, topic["title"], topic.get("description", ""), topic.get("area", ""))
-    cache[topic_id] = items
-    goal["live_resources"] = cache
-    await _save(goal)
-    return {"resources": items, "cached": False}
+
+    cache = goal.get("live_resources") or {}
+    live = cache.get(topic_id)
+    was_cached = (not refresh) and isinstance(live, dict) and any(live.get(c) for c in ai_service.RESOURCE_CATEGORIES)
+    if not was_cached:
+        ctx = f"{goal['mission_title']} — {goal['raw_goal']}"
+        live = await ai_service.suggest_topic_resources(ctx, topic["title"], topic.get("description", ""), topic.get("area", ""))
+        cache[topic_id] = live
+        goal["live_resources"] = cache
+        await _save(goal)
+
+    # Merge curated resources attached to this topic, bucketed by type.
+    curated = {c: [] for c in ai_service.RESOURCE_CATEGORIES}
+    for rk in topic.get("resource_keys", []):
+        r = next((x for x in goal.get("resources", []) if x["id"] == rk), None)
+        if r and r.get("type") in curated:
+            curated[r["type"]].append({**r, "curated": True})
+
+    combined = {}
+    for c in ai_service.RESOURCE_CATEGORIES:
+        combined[c] = curated.get(c, []) + [{**it, "curated": False} for it in (live.get(c) or [])]
+
+    return {
+        "topic": {"id": topic["id"], "title": topic["title"], "area": topic.get("area")},
+        "resources": combined, "cached": was_cached,
+    }
+
+
+@goals_router.get("/goals/{goal_id}/topics/{topic_id}/practice")
+async def topic_practice(goal_id: str, topic_id: str, refresh: bool = False,
+                         user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    topic = None
+    for _, _, tp in logic.iter_topics(goal):
+        if tp["id"] == topic_id:
+            topic = tp
+            break
+    if not topic:
+        raise HTTPException(status_code=404, detail="Topic not found")
+
+    cache = goal.get("practice_sets") or {}
+    pset = cache.get(topic_id)
+    ok = isinstance(pset, dict) and bool(pset.get("flashcards") or pset.get("mcqs"))
+    was_cached = (not refresh) and ok
+    if not was_cached:
+        ctx = f"{goal['mission_title']} — {goal['raw_goal']}"
+        pset = await ai_service.generate_practice(ctx, topic["title"], topic.get("description", ""), topic.get("area", ""))
+        cache[topic_id] = pset
+        goal["practice_sets"] = cache
+        await _save(goal)
+
+    return {
+        "topic": {"id": topic["id"], "title": topic["title"], "area": topic.get("area")},
+        "practice": pset, "cached": was_cached,
+    }
 
 
 @goals_router.post("/goals/{goal_id}/assessments")

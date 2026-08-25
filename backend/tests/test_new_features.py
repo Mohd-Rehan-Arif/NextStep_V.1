@@ -178,12 +178,20 @@ class TestIter2NewFeatures:
         d1 = r1.json()
         assert d1.get("cached") is False
         res = d1["resources"]
-        assert isinstance(res, list) and len(res) >= 1
-        for item in res:
-            for k in ("type", "title", "source", "url", "why"):
-                assert k in item, f"missing {k}: {item}"
-            assert item["type"] in ("video", "article")
-            assert item["url"].startswith("http")
+        # Categorized shape: {course, video, book, practice, article, tool} -> lists.
+        assert isinstance(res, dict)
+        cats = ("course", "video", "book", "practice", "article", "tool")
+        assert all(c in res for c in cats)
+        total = 0
+        for c in cats:
+            for item in res[c]:
+                total += 1
+                for k in ("type", "title", "source", "url", "why"):
+                    assert k in item, f"missing {k}: {item}"
+                assert item["url"].startswith("http")
+                if item["type"] == "video":
+                    assert "youtube.com" in item["url"]
+        assert total >= 1
         r2 = requests.get(f"{BASE}/api/goals/{gid}/topics/{tid}/resources", headers=h, timeout=15)
         assert r2.status_code == 200
         assert r2.json().get("cached") is True
