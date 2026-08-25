@@ -1,0 +1,142 @@
+{
+  "theme": "light",
+  "archetype": "Swiss & High-Contrast with Earthy touches (Linear/Notion vibe)",
+  "philosophy": "The app must feel like a serious, modern startup product. Restrained visual hierarchy, clean typography, high information density without clutter, reducing uncertainty at every step.",
+  "typography": {
+    "fonts": {
+      "headings": "Cabinet Grotesk",
+      "body": "IBM Plex Sans",
+      "mono": "JetBrains Mono"
+    },
+    "scales": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-none font-medium text-slate-900",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight leading-tight font-medium text-slate-900",
+      "h3": "text-xl sm:text-2xl tracking-tight font-medium text-slate-900",
+      "h4": "text-lg sm:text-xl font-medium text-slate-900",
+      "body": "text-base leading-relaxed text-slate-600",
+      "small": "text-sm text-slate-500",
+      "overline": "text-xs tracking-[0.15em] uppercase font-medium text-slate-500"
+    },
+    "rules": [
+      "Never use default generic Sans fonts for headings.",
+      "Headings > 32px MUST use tracking-tight.",
+      "Never center-align long blocks of text.",
+      "Keep line lengths (ch-units) readable (max-w-prose for long reading)."
+    ]
+  },
+  "colors": {
+    "backgrounds": {
+      "primary": "bg-[#FFFFFF]",
+      "secondary": "bg-[#FAFAFA]",
+      "tertiary": "bg-[#F4F4F5]",
+      "accent_subtle": "bg-indigo-50"
+    },
+    "text": {
+      "primary": "text-[#111111]",
+      "secondary": "text-[#666666]",
+      "tertiary": "text-[#999999]",
+      "accent": "text-[#4F46E5]",
+      "error": "text-[#DC2626]"
+    },
+    "borders": {
+      "subtle": "border-[#E5E7EB]",
+      "focus": "border-[#4F46E5]"
+    },
+    "accents": {
+      "primary_action": "bg-[#111111] text-white hover:bg-[#333333]",
+      "highlight_mission": "bg-[#E54D2E] text-white",
+      "success": "text-[#059669] bg-[#D1FAE5]"
+    },
+    "rules": [
+      "Avoid large full-screen gradients.",
+      "Never use pure #000000 or #808080. Tint greys slightly.",
+      "Use colors strictly to guide action, maintain a 90% monochrome feel."
+    ]
+  },
+  "visual_enhancers": {
+    "surfaces": {
+      "dashboard_cards": "bg-white border border-[#E5E7EB] shadow-sm rounded-xl",
+      "glassmorphism": "backdrop-blur-xl bg-white/70 border border-white/20 shadow-sm",
+      "neumorphism": "Not recommended for this theme."
+    },
+    "borders": "Use sharp 1px borders (border-gray-200) for structural definition.",
+    "shadows": {
+      "sm": "shadow-[0_1px_2px_rgba(0,0,0,0.04)]",
+      "md": "shadow-[0_4px_12px_rgba(0,0,0,0.05)]",
+      "lg": "shadow-[0_12px_24px_rgba(0,0,0,0.08)]"
+    },
+    "radii": {
+      "buttons": "rounded-full or rounded-md depending on context",
+      "cards": "rounded-xl",
+      "inputs": "rounded-lg"
+    }
+  },
+  "components": {
+    "buttons": "Primary: Solid black with white text. Secondary: Outline with transparent background, grey border, black text on hover. Always explicitly set hover text color.",
+    "inputs": "Shadcn defaults but styled with ring-offset-0, border-gray-200, focus-visible:ring-indigo-500.",
+    "cards": "Flat, minimal padding (p-6 or p-8), subtle border, no heavy drop shadows.",
+    "roadmap_nodes": "Connect with simple 1px dashed or solid lines. Use icons (lucide-react) to indicate state (locked, active, completed).",
+    "today_mission": "Elevated visually from other cards. Perhaps use a very subtle indigo or orange tint on the border to highlight focus."
+  },
+  "grids_and_layouts": {
+    "marketing_page": "Generous spacing (py-24, py-32). Use bento grid (grid-cols-1 md:grid-cols-12) with asymmetrical spans for feature showcasing.",
+    "dashboard": "Dense, functional grid (grid-cols-1 md:grid-cols-4 lg:grid-cols-12 gap-6). Left sidebar (col-span-2 or 3), main content area (col-span-9 or 10).",
+    "spacing_rules": "Use generous padding inside bordered containers (p-6 or p-8) to avoid text collision."
+  },
+  "motion": {
+    "hover": "transition-all duration-200 ease-out",
+    "entrance": "Use framer-motion. Stagger children for lists (Roadmap, Tasks). Fade + slight upward translate (y: 10 -> 0).",
+    "rules": [
+      "Don't use 'transition: all' globally in CSS.",
+      "Respect prefers-reduced-motion."
+    ]
+  },
+  "accessibility": {
+    "contrast": "Ensure all text meets minimum 4.5:1 ratio against background.",
+    "focus": "All interactive elements must have visible focus rings (e.g., focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-indigo-500).",
+    "aria": "Use aria-hidden for purely decorative icons."
+  },
+  "image_urls": {
+    "hero_background_abstract": {
+      "url": "https://images.unsplash.com/photo-1761639935250-497a2ed363af?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA0MTJ8MHwxfHNlYXJjaHw0fHxhYnN0cmFjdCUyMGFyY2hpdGVjdHVyZSUyMHN0YWlycyUyMG1pbmltYWwlMjB3aGl0ZXxlbnwwfHx8fDE3ODc2MzQyMzV8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Minimal white spiral staircase, used for abstract hero background or 'path' metaphor."
+    },
+    "feature_focused_student": {
+      "url": "https://images.unsplash.com/photo-1728455635901-bb16530faf40?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzNTl8MHwxfHNlYXJjaHwxfHxzdHVkZW50JTIwc3R1ZHlpbmclMjBmb2N1c2VkJTIwbGlnaHQlMjBkZXNrfGVufDB8fHx8MTc4NzYzNDIzNnww&ixlib=rb-4.1.0&q=85",
+      "description": "Student focused at desk, for marketing page feature section."
+    },
+    "feature_planning": {
+      "url": "https://images.unsplash.com/photo-1642437832852-4f6192df4548?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODd8MHwxfHNlYXJjaHwxfHxwZXJzb24lMjB3cml0aW5nJTIwbm90ZWJvb2slMjBtaW5pbWFsJTIwZGVza3xlbnwwfHx8fDE3ODc2MzQyMzV8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Person writing on paper, for planning/roadmap feature section."
+    }
+  },
+  "instructions_to_main_agent": [
+    "You are building NextStep, a production-quality AI Goal Navigator.",
+    "Implement a strict Linear/Notion visual vibe: predominantly monochrome (white/gray/black) with a single, highly deliberate accent color for primary actions.",
+    "Prioritize excellent spacing. Elements should breathe.",
+    "Do NOT use arbitrary bright gradients or 'AI-slop' aesthetics.",
+    "Use standard HTML/Tailwind for the landing page for maximum layout flexibility.",
+    "Use Shadcn UI (heavily customized to match the minimal theme) for dashboard components (modals, selects, tables).",
+    "For the 'Today's Mission' dashboard, make it the visual centerpiece. It should be the most elevated and actionable part of the app.",
+    "Ensure the Roadmap looks like an actual connected path or highly structured timeline, not just a plain list.",
+    "Use Recharts or Shadcn Charts for Progress Tracking.",
+    "Include empty states, loading states, and error states that match the polished brand.",
+    "All interactive and key informational elements MUST include a data-testid attribute."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "You tend to converge toward generic, 'on distribution' outputs. In frontend design, this creates what users call the 'AI slop' aesthetic. Avoid this: make creative, distinctive frontends that surprise and delight.",
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients.",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur).",
+    "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms. Always add transitions for specific interactive elements like button, input excluding transforms.",
+    "You MUST NOT center align the app container, ie do not add .App { text-align: center; } in the css file. This disrupts the human natural reading flow of text.",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations & color relevant to the app style.",
+    "NEVER: use AI assistant Emoji characters like 🤖🧠💭💡🔮🎯 etc for icons.",
+    "Every interaction needs micro-animations - hover states, transitions, parallax effects, and entrance animations. Static = dead.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+    "Prioritize using pre-existing components from src/components/ui when applicable.",
+    "Use sonner for toasts. Sonner component are located in /app/src/components/ui/sonner.tsx"
+  ]
+}

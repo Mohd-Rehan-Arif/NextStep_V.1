@@ -1,0 +1,196 @@
+import { useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import {
+  Compass, ArrowRight, Route, ListChecks, Sparkles, TrendingUp,
+  GraduationCap, Code2, FlaskConical, Calculator,
+} from "lucide-react";
+
+const EXAMPLES = [
+  { icon: Calculator, text: "I want to score 1500+ on the SAT in 4 months", tag: "SAT" },
+  { icon: GraduationCap, text: "I want to prepare for JEE Main", tag: "JEE" },
+  { icon: FlaskConical, text: "I want to crack NEET this year", tag: "NEET" },
+  { icon: Code2, text: "I want to learn Python in 90 days", tag: "Python" },
+];
+
+const FEATURES = [
+  { icon: Route, title: "A real roadmap, not a to-do list", body: "Your goal becomes phases, milestones and topics with clear order and prerequisites — so you always know why you're learning something." },
+  { icon: ListChecks, title: "Today's Mission", body: "Every day opens to one clear question: what should I do today? A focused, time-boxed plan that fits the hours you actually have." },
+  { icon: Sparkles, title: "A coach that knows your plan", body: "Ask 'why am I behind?' or 'I only have 2 hours today' — and get answers grounded in your real roadmap and progress." },
+  { icon: TrendingUp, title: "Adapts as you go", body: "Miss a day or bomb a test? NextStep adjusts your recommendations and tells you exactly what to change." },
+];
+
+export default function Landing() {
+  const { login } = useAuth();
+  const [goal, setGoal] = useState("");
+
+  const start = (text) => {
+    const value = (text || goal).trim();
+    if (value) localStorage.setItem("nextstep_goal", value);
+    login();
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAFAF9] text-slate-900">
+      {/* Nav */}
+      <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-[#FAFAF9]/80 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900">
+              <Compass className="h-4 w-4 text-white" aria-hidden="true" />
+            </div>
+            <span className="font-display text-lg font-semibold">NextStep</span>
+          </div>
+          <button
+            onClick={() => login()}
+            data-testid="nav-signin-btn"
+            className="rounded-full bg-slate-900 px-5 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-slate-700"
+          >
+            Sign in
+          </button>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 grid-bg opacity-60" aria-hidden="true" />
+        <div className="relative mx-auto grid max-w-6xl grid-cols-1 gap-12 px-5 py-20 sm:px-8 lg:grid-cols-12 lg:gap-8 lg:py-28">
+          <div className="lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-500">
+              <span className="h-1.5 w-1.5 rounded-full bg-mission-600" />
+              The internet has unlimited information. NextStep turns it into a path.
+            </div>
+            <h1 className="mt-6 font-display text-4xl font-semibold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
+              What's your goal?
+            </h1>
+            <p className="mt-5 max-w-md text-lg text-slate-600">
+              Tell us where you want to go. We'll build the path — the milestones, the resources, and exactly what to do today.
+            </p>
+
+            <div className="mt-8 max-w-xl">
+              <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_4px_12px_rgba(0,0,0,0.05)] sm:flex-row sm:items-center">
+                <input
+                  value={goal}
+                  onChange={(e) => setGoal(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && start()}
+                  placeholder="e.g. I want to score 1500+ on the SAT in 4 months"
+                  data-testid="goal-input"
+                  className="w-full flex-1 bg-transparent px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                />
+                <button
+                  onClick={() => start()}
+                  data-testid="goal-submit-btn"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-medium text-white transition-colors duration-200 hover:bg-slate-700"
+                >
+                  Build my path
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <p className="mt-2 px-2 text-xs text-slate-400">Free to start · No credit card · Sign in with Google to save your plan</p>
+            </div>
+
+            <div className="mt-8">
+              <p className="text-xs font-medium uppercase tracking-[0.12em] text-slate-400">Or start from an example</p>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {EXAMPLES.map((ex) => (
+                  <button
+                    key={ex.tag}
+                    onClick={() => start(ex.text)}
+                    data-testid={`example-${ex.tag.toLowerCase()}`}
+                    className="group flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_4px_12px_rgba(0,0,0,0.05)]"
+                  >
+                    <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-slate-100 text-slate-700 group-hover:bg-brand-50 group-hover:text-brand-700">
+                      <ex.icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="text-sm text-slate-700">{ex.text}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="hidden lg:col-span-5 lg:block">
+            <div className="relative h-full">
+              <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-[0_12px_24px_rgba(0,0,0,0.08)]">
+                <img
+                  src="https://images.unsplash.com/photo-1761639935250-497a2ed363af?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA0MTJ8MHwxfHNlYXJjaHw0fHxhYnN0cmFjdCUyMGFyY2hpdGVjdHVyZSUyMHN0YWlycyUyMG1pbmltYWwlMjB3aGl0ZXxlbnwwfHx8fDE3ODc2MzQyMzV8MA&ixlib=rb-4.1.0&q=85"
+                  alt="A path upward"
+                  className="h-[520px] w-full object-cover"
+                />
+              </div>
+              <div className="absolute -left-6 bottom-10 w-64 rounded-xl border border-slate-200 bg-white/80 p-4 shadow-lg backdrop-blur-xl">
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-mission-600">Today's Mission</p>
+                <p className="mt-2 text-sm font-medium text-slate-900">Learn quadratic equations</p>
+                <p className="text-xs text-slate-500">45 min · Foundation phase</p>
+                <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full w-1/3 rounded-full bg-mission-600" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Loop */}
+      <section className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-2xl border border-slate-200 bg-white px-6 py-5 text-sm text-slate-500">
+          {["Goal", "Understand your level", "Build the roadmap", "Do today's tasks", "Track progress", "Adapt"].map((s, i, arr) => (
+            <span key={s} className="flex items-center gap-3">
+              <span className="font-medium text-slate-800">{s}</span>
+              {i < arr.length - 1 && <ArrowRight className="h-3.5 w-3.5 text-slate-300" aria-hidden="true" />}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      {/* Features */}
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-24">
+        <div className="max-w-2xl">
+          <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">Less uncertainty. More progress.</h2>
+          <p className="mt-3 text-slate-600">
+            Most people don't lack information — they lack a path. NextStep gives you a clear next step every single day.
+          </p>
+        </div>
+        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2">
+          {FEATURES.map((f) => (
+            <div key={f.title} className="rounded-2xl border border-slate-200 bg-white p-7 transition-shadow duration-200 hover:shadow-[0_12px_24px_rgba(0,0,0,0.06)]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-white">
+                <f.icon className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h3 className="mt-5 font-display text-lg font-medium">{f.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">{f.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Philosophy strip */}
+      <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
+        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-slate-900 p-10 text-white sm:p-14">
+          <div className="max-w-2xl">
+            <p className="font-display text-2xl font-medium leading-snug sm:text-3xl">
+              "Use the best resources available — not the most expensive ones."
+            </p>
+            <p className="mt-4 text-slate-300">
+              NextStep prioritizes high-quality free resources like Khan Academy, official practice tests, NCERT and freeCodeCamp, and only points you to a paid option when it genuinely helps.
+            </p>
+            <button
+              onClick={() => login()}
+              data-testid="cta-bottom-btn"
+              className="mt-8 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-medium text-slate-900 transition-transform duration-200 hover:scale-[1.02]"
+            >
+              Start with your goal
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-slate-200 py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-5 text-xs text-slate-400 sm:flex-row sm:px-8">
+          <span>© {new Date().getFullYear()} NextStep. An AI Goal Navigator.</span>
+          <span>Guidance only — no outcome is ever guaranteed.</span>
+        </div>
+      </footer>
+    </div>
+  );
+}

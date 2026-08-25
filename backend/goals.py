@@ -1,0 +1,166 @@
+"""Goal, roadmap, today's-tasks, progress, assessment and adaptation routes."""
+
+import logging
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
+
+import logic
+import ai_service
+from db import db
+from auth import get_current_user
+from models import OnboardingRequest, CompleteActivityRequest, AssessmentRequest, AdaptRequest
+
+logger = logging.getLogger(__name__)
+goals_router = APIRouter(prefix="/api", tags=["goals"])
+
+
+async def _get_goal_or_404(goal_id, user):
+    goal = await db.goals.find_one({"goal_id": goal_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not goal:
+        raise HTTPException(status_code=404, detail="Goal not found")
+    return goal
+
+
+async def _save(goal):
+    goal["updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.goals.update_one({"goal_id": goal["goal_id"]}, {"$set": goal})
+
+
+@goals_router.post("/goals")
+async def create_goal(req: OnboardingRequest, user=Depends(get_current_user)):
+    from templates import TEMPLATES
+    if req.template_key in TEMPLATES:
+        goal = logic.build_from_template(user["user_id"], req)
+    else:
+        ai_roadmap = await ai_service.generate_custom_roadmap(req)
+        goal = logic.build_from_ai(user["user_id"], req, ai_roadmap) if ai_roadmap \
+            else logic.build_generic(user["user_id"], req)
+
+    # Personalize mission copy + first coach insight (best-effort).
+    ctx = logic.build_coach_context(goal)
+    copy = await ai_service.generate_mission_copy(ctx)
+    if copy:
+        goal["mission_title"] = copy["mission_title"]
+        goal["mission_subtitle"] = copy["mission_subtitle"]
+        if copy.get("coach_insight"):
+            goal["coach_insight"] = copy["coach_insight"]
+
+    # Archive any previous active goals for this user (one active goal in MVP).
+    await db.goals.update_many(
+        {"user_id": user["user_id"], "status": "active"}, {"$set": {"status": "archived"}})
+    await db.goals.insert_one({**goal})
+    return logic.summary(goal)
+
+
+@goals_router.get("/goals/active")
+async def active_goal(user=Depends(get_current_user)):
+    goal = await db.goals.find_one(
+        {"user_id": user["user_id"], "status": "active"}, {"_id": 0}, sort=[("created_at", -1)])
+    if not goal:
+        return {"goal": None}
+    return logic.summary(goal)
+
+
+@goals_router.get("/goals/{goal_id}")
+async def get_goal(goal_id: str, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    return goal
+
+
+@goals_router.get("/goals/{goal_id}/summary")
+async def goal_summary(goal_id: str, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    return logic.summary(goal)
+
+
+@goals_router.get("/goals/{goal_id}/today")
+async def get_today(goal_id: str, minutes: int | None = None, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    return logic.summary(goal, minutes_override=minutes)
+
+
+@goals_router.get("/goals/{goal_id}/progress")
+async def get_progress(goal_id: str, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    prog = logic.progress(goal)
+    total_days, days_remaining = logic.compute_days(goal)
+    pace = logic.compute_pace(goal)
+    return {
+        "progress": prog, "pace": pace,
+        "total_days": total_days, "days_remaining": days_remaining,
+        "assessments": goal.get("assessments", []),
+        "study_minutes_per_day": goal["study_minutes_per_day"],
+        "created_at": goal["created_at"],
+    }
+
+
+@goals_router.get("/goals/{goal_id}/resources")
+async def get_resources(goal_id: str, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    completed = set(goal["completed_activities"])
+    # attach which topics each resource supports + whether related topic is active
+    topic_map = {}
+    for ph, ms, tp in logic.iter_topics(goal):
+        for k in tp.get("resource_keys", []):
+            topic_map.setdefault(k, []).append({"phase": ph["name"], "topic": tp["title"]})
+    resources = []
+    for r in goal["resources"]:
+        resources.append({**r, "used_in": topic_map.get(r["id"], [])})
+    return {"resources": resources}
+
+
+@goals_router.post("/goals/{goal_id}/activities/{activity_id}/complete")
+async def complete_activity(goal_id: str, activity_id: str,
+                            req: CompleteActivityRequest, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    # validate activity exists
+    valid = any(a["id"] == activity_id for _, _, tp in logic.iter_topics(goal) for a in tp["activities"])
+    if not valid:
+        raise HTTPException(status_code=404, detail="Activity not found")
+    completed = set(goal["completed_activities"])
+    if req.done:
+        completed.add(activity_id)
+    else:
+        completed.discard(activity_id)
+    goal["completed_activities"] = list(completed)
+    await _save(goal)
+    return logic.summary(goal)
+
+
+@goals_router.post("/goals/{goal_id}/assessments")
+async def submit_assessment(goal_id: str, req: AssessmentRequest, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    note, action = logic.apply_assessment(goal, req.topic_id, req.score, req.max_score)
+    await _save(goal)
+    ctx = logic.build_coach_context(goal)
+    pct = round(note["ratio"] * 100)
+    explain = await ai_service.adapt_explanation(
+        ctx, "review" if action == "review" else ("accelerate" if action == "accelerate" else "missed"),
+        extra=f"{pct}%")
+    goal["coach_insight"] = explain
+    await _save(goal)
+    return {"assessment": note, "action": action, "coach_note": explain, "summary": logic.summary(goal)}
+
+
+@goals_router.post("/goals/{goal_id}/adapt")
+async def adapt(goal_id: str, req: AdaptRequest, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    ctx = logic.build_coach_context(goal)
+    extra = str(req.minutes) + " minutes" if req.minutes else (req.note or "")
+    explain = await ai_service.adapt_explanation(ctx, req.type, extra=extra)
+    goal["adaptations"].append({
+        "type": req.type, "minutes": req.minutes, "note": explain,
+        "date": datetime.now(timezone.utc).isoformat(),
+    })
+    goal["coach_insight"] = explain
+    await _save(goal)
+    result = logic.summary(goal, minutes_override=req.minutes if req.type == "less_time" else None)
+    return {"coach_note": explain, "summary": result}
+
+
+@goals_router.delete("/goals/{goal_id}")
+async def delete_goal(goal_id: str, user=Depends(get_current_user)):
+    await db.goals.delete_one({"goal_id": goal_id, "user_id": user["user_id"]})
+    await db.coach_messages.delete_many({"goal_id": goal_id})
+    return {"ok": True}
