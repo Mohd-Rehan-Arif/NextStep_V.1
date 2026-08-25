@@ -5,7 +5,7 @@ import api from "../lib/api";
 import { detectTemplate, TEMPLATE_META } from "../lib/meta";
 import Loader from "../components/common/Loader";
 import {
-  Compass, ArrowRight, ArrowLeft, Calculator, GraduationCap, FlaskConical, Code2, Target, Check,
+  Compass, ArrowRight, ArrowLeft, Calculator, GraduationCap, FlaskConical, Code2, Target, Check, RotateCcw,
 } from "lucide-react";
 
 const TEMPLATE_OPTIONS = [
@@ -38,6 +38,21 @@ export default function Onboarding() {
   const [gate, setGate] = useState(true); // check for existing active goal
   const [step, setStep] = useState(0);
   const [generating, setGenerating] = useState(false);
+  const [archived, setArchived] = useState([]);
+
+  useEffect(() => {
+    api.get("/goals?status=archived").then((r) => setArchived(r.data.goals || [])).catch(() => {});
+  }, []);
+
+  const reopenMission = async (id) => {
+    try {
+      await api.post(`/goals/${id}/reopen`);
+      toast.success("Mission reopened");
+      navigate("/dashboard", { replace: true });
+    } catch {
+      toast.error("Couldn't reopen mission");
+    }
+  };
 
   const initialGoal = typeof window !== "undefined" ? localStorage.getItem("nextstep_goal") || "" : "";
   const [form, setForm] = useState(() => {
@@ -160,6 +175,29 @@ export default function Onboarding() {
         <p className="mt-3 text-xs font-medium uppercase tracking-[0.12em] text-slate-400">
           Step {step + 1} of {steps.length} · {steps[step]}
         </p>
+
+        {archived.length > 0 && (
+          <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4" data-testid="onboarding-archived">
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Reopen an archived mission</p>
+            <div className="mt-2 space-y-1.5">
+              {archived.map((g) => (
+                <div key={g.id} className="flex items-center gap-3 rounded-lg border border-slate-100 p-2.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-slate-900">{g.mission_title}</span>
+                    <span className="block text-xs text-slate-400 capitalize">{g.category} · {g.percent}%</span>
+                  </span>
+                  <button
+                    onClick={() => reopenMission(g.id)}
+                    data-testid={`onboarding-reopen-${g.id}`}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-900"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Reopen
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8" data-testid={`onboarding-step-${step}`}>
           {step === 0 && (

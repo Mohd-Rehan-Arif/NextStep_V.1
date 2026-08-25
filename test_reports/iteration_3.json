@@ -1,0 +1,33 @@
+{
+  "summary": "Iteration 3 covered the new Mission Archive feature (soft archive + reopen) plus a light regression. Backend: 7/7 new pytest cases pass in test_archive.py — POST /goals/{id}/archive & /reopen work; ?status=active|archived list filter works with a 'status' field on each goal; focused goal is correctly reassigned on archive (and archiving-all sets focused_goal_id to null with /goals/active returning {goal:null}); reopen restores + focuses; delete still hard-deletes and reassigns focus; 404 on unknown goal IDs. Frontend Playwright: Missions page shows Active/Archived tabs with counts (missions-tab-active shows '(2)'; archived tab count hides when 0), non-focused card was archived and moved to Archived tab, reopen from archived tab focused the mission and navigated to /dashboard, delete dialog copy now suggests archiving. Archive-all recovery on a fresh throwaway user: archiving the only active goal auto-redirects to /onboarding (via Layout's Navigate-to-onboarding when summary.goal is null), the onboarding-archived panel lists the archived mission with onboarding-reopen-<id> which restores + lands on /dashboard with the mission focused. Goal switcher on dashboard lists only active goals. Seed user state left with SAT re-focused + Watercolor also active (2 active, 0 archived).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_archive.py",
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/iter3_archive.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "goals.py archive_goal reads the current user snapshot from get_current_user then calls _reassign_focus_if_needed(user, goal_id) — but 'user' is a stale dict (user['focused_goal_id'] reflects state BEFORE the archive). It happens to work here because the check is 'if user.focused_goal_id == goal_id' which is exactly the pre-archive value we want. However, if the same request path ever chains multiple archives it would be surprising. Consider re-fetching or passing user_id + focused_goal_id explicitly.",
+    "reopen_goal returns logic.summary(goal) where 'goal' is the in-memory dict returned by _get_goal_or_404 before the DB update; we manually patch goal['status']='active' then serialize. This works but is fragile — if summary starts depending on 'updated_at' or other post-update fields, it will drift. Prefer refetching after update.",
+    "MissionsPage.jsx tab count hides '(0)' for the archived tab — matches design but slightly reduces discoverability that the tab exists AND is empty. Consider always showing count.",
+    "Onboarding.jsx: after clicking onboarding-reopen, navigate uses replace:true, but the archived-panel list on onboarding is fetched only once in the initial useEffect. If a user reopens one of two archived missions from onboarding they never see the second (since they nav away) — acceptable.",
+    "goals.py list_goals: passing status='all' silently returns only user_id-scoped results with no status filter (only 'active' and 'archived' branches). That's currently intentional (frontend always sends one of the two), but a caller passing 'all' would get every doc including any future statuses. Consider explicit validation."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_archive.py"
+  ],
+  "success_rate": {"backend": "100% (7/7 archive/reopen + prior suites unaffected)", "frontend": "100% (all archive/reopen UI flows + regression)"},
+  "test_credentials": "Seed: user_id='test-user-seed', session_token='test_session_seed'. Left with 2 active goals (SAT focused, Watercolor active), 0 archived. Archive-all test used a throwaway user 'test-user-archall' which was cleaned up.",
+  "seed_data_creation": "Created + torn down 'test-user-archall' for the archive-all recovery path. test_archive.py's user_ctx fixture also seeds + cleans a per-class throwaway user.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Archive tests live at /app/backend/tests/test_archive.py (class TestArchiveReopen). If you need to test the archive-all -> onboarding path in Playwright, always seed a fresh user (do NOT nuke the seed user's active goals). Seed user currently has focused=goal_4d284243a4 (SAT) and secondary goal_7f894fdd3f (Watercolor) both active.",
+  "rca of the issue": "No bugs found — archive/reopen soft-delete flow works end-to-end at API + UI layer; the 'archive your last active mission' redirect to /onboarding leverages Layout's existing Navigate-to-onboarding guard (Layout.jsx:136) which triggers because /goals/active returns {goal:null}, so the flow is emergent rather than explicit but works correctly."
+}

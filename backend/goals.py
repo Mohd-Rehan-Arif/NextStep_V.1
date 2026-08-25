@@ -61,10 +61,11 @@ async def create_goal(req: OnboardingRequest, user=Depends(get_current_user)):
 
 
 @goals_router.get("/goals")
-async def list_goals(user=Depends(get_current_user)):
-    goals = await db.goals.find(
-        {"user_id": user["user_id"], "status": "active"}, {"_id": 0}
-    ).sort("created_at", -1).to_list(50)
+async def list_goals(status: str = "active", user=Depends(get_current_user)):
+    q = {"user_id": user["user_id"]}
+    if status in ("active", "archived"):
+        q["status"] = status
+    goals = await db.goals.find(q, {"_id": 0}).sort("created_at", -1).to_list(100)
     focused = user.get("focused_goal_id")
     out = []
     for g in goals:
@@ -76,8 +77,39 @@ async def list_goals(user=Depends(get_current_user)):
             "target": g.get("target_score") or g.get("target_outcome"),
             "percent": prog["percent"], "days_remaining": days_remaining,
             "streak": logic.compute_streak(g), "is_focused": g["goal_id"] == focused,
+            "status": g.get("status", "active"),
         })
     return {"goals": out, "focused_goal_id": focused}
+
+
+async def _reassign_focus_if_needed(user, goal_id):
+    if user.get("focused_goal_id") == goal_id:
+        nxt = await db.goals.find_one(
+            {"user_id": user["user_id"], "status": "active"}, {"_id": 0}, sort=[("created_at", -1)])
+        await db.users.update_one(
+            {"user_id": user["user_id"]}, {"$set": {"focused_goal_id": nxt["goal_id"] if nxt else None}})
+
+
+@goals_router.post("/goals/{goal_id}/archive")
+async def archive_goal(goal_id: str, user=Depends(get_current_user)):
+    await _get_goal_or_404(goal_id, user)
+    await db.goals.update_one(
+        {"goal_id": goal_id, "user_id": user["user_id"]},
+        {"$set": {"status": "archived", "updated_at": datetime.now(timezone.utc).isoformat()}})
+    await _reassign_focus_if_needed(user, goal_id)
+    return {"ok": True}
+
+
+@goals_router.post("/goals/{goal_id}/reopen")
+async def reopen_goal(goal_id: str, user=Depends(get_current_user)):
+    goal = await _get_goal_or_404(goal_id, user)
+    await db.goals.update_one(
+        {"goal_id": goal_id, "user_id": user["user_id"]},
+        {"$set": {"status": "active", "updated_at": datetime.now(timezone.utc).isoformat()}})
+    # Reopening focuses the mission so the learner lands right back in it.
+    await db.users.update_one({"user_id": user["user_id"]}, {"$set": {"focused_goal_id": goal_id}})
+    goal["status"] = "active"
+    return logic.summary(goal)
 
 
 @goals_router.get("/goals/active")

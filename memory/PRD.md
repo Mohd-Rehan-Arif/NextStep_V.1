@@ -70,8 +70,18 @@ resources → generate today's tasks → track progress → adapt. Must feel lik
 - ✅ Coach context now includes streak + plan strategy.
 - ✅ Tested: backend 7/7 new pytest pass (prior 17 unaffected); frontend 7/7 new flows pass (testing agent iteration_2). No blocking issues.
 
+## Implemented (2026-06 — Iteration 3: Mission Archive)
+- ✅ **Archive / reopen missions** (soft archive via `status`): `POST /goals/{id}/archive`, `POST /goals/{id}/reopen`,
+  `GET /goals?status=active|archived` (status field on each goal). Archiving reassigns focus to another active goal
+  (or null if none). Reopening restores the goal and focuses it.
+- ✅ Missions page now has **Active / Archived tabs**; active cards get an Archive action, archived cards get Reopen;
+  delete is now a clearly-permanent secondary action.
+- ✅ **No dead end**: archiving the last active mission routes to onboarding, which surfaces an
+  "Reopen an archived mission" panel so learners can restore any archived mission.
+- ✅ Tested: backend 7/7 archive/reopen pytest pass (prior suites unaffected); frontend 100% archive/reopen + recovery flows pass (testing agent iteration_3). No issues.
+
 ## Backlog / Future Work
-- **P2**: Cap or archive-on-request for accumulating active goals; soft-delete/undo for missions.
+- **P2**: Optional cap on the number of active goals; undo for permanent delete.
 - **P2**: TTL/auto-refresh for cached live resources so picks don't go stale.
 - **P2**: Real YouTube Data API drop-in (data model already supports it) if the user later provides a key.
 - **P2**: Richer adaptive engine (spaced repetition, difficulty scaling from assessment trends).
