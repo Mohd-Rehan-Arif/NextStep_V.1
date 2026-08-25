@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import {
   Compass, ArrowRight, Route, ListChecks, Sparkles, TrendingUp,
-  GraduationCap, Code2, Calculator, Briefcase, Languages, Palette,
+  GraduationCap, Code2, Calculator, Briefcase, Languages, Palette, Flame,
 } from "lucide-react";
 
 const EXAMPLES = [
@@ -12,6 +12,15 @@ const EXAMPLES = [
   { icon: Briefcase, text: "I want to learn how to start a business", tag: "Business" },
   { icon: Languages, text: "I want to become conversational in Spanish", tag: "Spanish" },
   { icon: Palette, text: "I want to learn UI/UX design", tag: "Design" },
+];
+
+const HERO_MISSIONS = [
+  { title: "Learn quadratic equations", meta: "45 min · Foundation phase", pct: "34%" },
+  { title: "Build muscle in 12 weeks", meta: "40 min · Strength base", pct: "22%" },
+  { title: "Open your first business", meta: "30 min · Validate the idea", pct: "48%" },
+  { title: "Become conversational in Spanish", meta: "25 min · Core 500 words", pct: "61%" },
+  { title: "Master Python functions", meta: "50 min · Core programming", pct: "40%" },
+  { title: "Design your first UI", meta: "35 min · Layout & spacing", pct: "18%" },
 ];
 
 const FEATURES = [
@@ -24,6 +33,13 @@ const FEATURES = [
 export default function Landing() {
   const { login } = useAuth();
   const [goal, setGoal] = useState("");
+  const [mIdx, setMIdx] = useState(0);
+
+  useEffect(() => {
+    const t = setInterval(() => setMIdx((i) => (i + 1) % HERO_MISSIONS.length), 3000);
+    return () => clearInterval(t);
+  }, []);
+  const mission = HERO_MISSIONS[mIdx];
 
   const start = (text) => {
     const value = (text || goal).trim();
@@ -87,7 +103,6 @@ export default function Landing() {
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
-              <p className="mt-2 px-2 text-xs text-slate-400">Free to start · No credit card · Sign in with Google to save your plan</p>
             </div>
 
             <div className="mt-8">
@@ -110,21 +125,57 @@ export default function Landing() {
             </div>
           </div>
 
-          <div className="hidden lg:col-span-5 lg:block">
-            <div className="relative h-full">
-              <div className="overflow-hidden rounded-2xl border border-slate-200 shadow-[0_12px_24px_rgba(0,0,0,0.08)]">
+          <div className="relative hidden lg:col-span-5 lg:block">
+            <div className="relative">
+              {/* soft ambient glow */}
+              <div className="absolute -inset-10 -z-10 rounded-[3rem] bg-gradient-to-tr from-brand-100/70 via-white to-mission-100/70 blur-3xl" aria-hidden="true" />
+
+              {/* framed image */}
+              <div className="relative overflow-hidden rounded-[2rem] ring-1 ring-slate-200 shadow-[0_28px_70px_rgba(15,23,42,0.16)]">
                 <img
                   src="https://images.unsplash.com/photo-1761639935250-497a2ed363af?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA0MTJ8MHwxfHNlYXJjaHw0fHxhYnN0cmFjdCUyMGFyY2hpdGVjdHVyZSUyMHN0YWlycyUyMG1pbmltYWwlMjB3aGl0ZXxlbnwwfHx8fDE3ODc2MzQyMzV8MA&ixlib=rb-4.1.0&q=85"
-                  alt="A path upward"
-                  className="h-[520px] w-full object-cover"
+                  alt="A winding path upward"
+                  className="h-[540px] w-full object-cover"
                 />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-900/25 via-transparent to-transparent" aria-hidden="true" />
               </div>
-              <div className="absolute -left-6 bottom-10 w-64 rounded-xl border border-slate-200 bg-white/80 p-4 shadow-lg backdrop-blur-xl">
-                <p className="text-xs font-medium uppercase tracking-[0.12em] text-mission-600">Today's Mission</p>
-                <p className="mt-2 text-sm font-medium text-slate-900">Learn quadratic equations</p>
-                <p className="text-xs text-slate-500">45 min · Foundation phase</p>
+
+              {/* top-left: roadmap ready tag */}
+              <div className="animate-float-slow absolute -left-5 top-8 flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white/90 px-3.5 py-2.5 shadow-lg backdrop-blur-xl">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900 text-white"><Route className="h-3.5 w-3.5" /></span>
+                <div className="leading-tight">
+                  <p className="text-[11px] font-semibold text-slate-900">Roadmap ready</p>
+                  <p className="text-[10px] text-slate-400">4 phases · 14 topics</p>
+                </div>
+              </div>
+
+              {/* top-right: streak pill */}
+              <div className="animate-float absolute -right-4 top-20 flex items-center gap-1.5 rounded-full border border-mission-100 bg-white/90 px-3 py-1.5 shadow-lg backdrop-blur-xl">
+                <Flame className="h-3.5 w-3.5 text-mission-600" />
+                <span className="text-xs font-semibold text-slate-900">12 day streak</span>
+              </div>
+
+              {/* mid-right: coach bubble */}
+              <div className="animate-float-slow absolute -right-6 top-1/2 flex max-w-[196px] items-start gap-2 rounded-2xl border border-slate-200 bg-white/90 p-3 shadow-lg backdrop-blur-xl">
+                <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-brand-600 text-white"><Sparkles className="h-3 w-3" /></span>
+                <p className="text-[11px] leading-snug text-slate-600">“Focus reading first — it's your biggest score lever.”</p>
+              </div>
+
+              {/* bottom-left: cycling Today's Mission card */}
+              <div className="animate-float absolute -left-6 bottom-10 w-64 rounded-2xl border border-slate-200 bg-white/90 p-4 shadow-xl backdrop-blur-xl" data-testid="hero-mission-card">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium uppercase tracking-[0.12em] text-mission-600">Today's Mission</p>
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-mission-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-mission-600" />
+                  </span>
+                </div>
+                <div key={mIdx} className="animate-fade-up">
+                  <p className="mt-2 text-sm font-semibold text-slate-900">{mission.title}</p>
+                  <p className="text-xs text-slate-500">{mission.meta}</p>
+                </div>
                 <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full w-1/3 rounded-full bg-mission-600" />
+                  <div className="h-full rounded-full bg-mission-600 transition-all duration-700" style={{ width: mission.pct }} />
                 </div>
               </div>
             </div>
