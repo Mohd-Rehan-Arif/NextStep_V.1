@@ -16,6 +16,9 @@ import ResourcesPage from "@/pages/ResourcesPage";
 import PracticePage from "@/pages/PracticePage";
 import CoachPage from "@/pages/CoachPage";
 import ProgressPage from "@/pages/ProgressPage";
+import UpgradePage from "@/pages/UpgradePage";
+import PaymentSuccess from "@/pages/PaymentSuccess";
+import PaymentCancel from "@/pages/PaymentCancel";
 
 function AppRouter() {
   const location = useLocation();
@@ -28,6 +31,9 @@ function AppRouter() {
       <Route path="/" element={<Landing />} />
       <Route element={<ProtectedRoute />}>
         <Route path="/onboarding" element={<Onboarding />} />
+        <Route path="/upgrade" element={<UpgradePage />} />
+        <Route path="/payment/success" element={<PaymentSuccess />} />
+        <Route path="/payment/cancel" element={<PaymentCancel />} />
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/missions" element={<MissionsPage />} />

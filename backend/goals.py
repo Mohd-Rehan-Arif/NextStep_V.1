@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 import logic
 import ai_service
 from db import db
-from auth import get_current_user
+from auth import get_current_user, is_entitled
 from models import OnboardingRequest, CompleteActivityRequest, AssessmentRequest, AdaptRequest
 
 logger = logging.getLogger(__name__)
@@ -30,6 +30,11 @@ async def _save(goal):
 @goals_router.post("/goals")
 async def create_goal(req: OnboardingRequest, user=Depends(get_current_user)):
     from templates import TEMPLATES
+    # First mission is free; additional missions require Pro (admins/pro exempt).
+    if not is_entitled(user):
+        existing = await db.goals.count_documents({"user_id": user["user_id"]})
+        if existing >= 1:
+            raise HTTPException(status_code=402, detail="Upgrade to Pro to run more than one mission.")
     template_key = req.template_key if req.template_key in TEMPLATES else None
     skeleton = logic.build_skeleton(template_key) if template_key else None
 

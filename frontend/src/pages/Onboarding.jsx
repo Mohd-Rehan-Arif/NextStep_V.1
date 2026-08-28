@@ -133,6 +133,11 @@ export default function Onboarding() {
       navigate("/dashboard", { replace: true });
     } catch (e) {
       setGenerating(false);
+      if (e?.response?.status === 402) {
+        toast.error("Upgrade to Pro to add more missions");
+        navigate("/upgrade");
+        return;
+      }
       toast.error("Couldn't build your plan. Please try again.");
     }
   };

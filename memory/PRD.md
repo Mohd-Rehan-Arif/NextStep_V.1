@@ -95,7 +95,23 @@ resources → generate today's tasks → track progress → adapt. Must feel lik
   feedback + key concept, retry) (testing agent iteration_4). One minor `cached` serialization bug fixed; stale
   iteration-2 resource test updated to the new contract.
 
-## Backlog / Future Work
+## Implemented (2026-06 — Iteration 5: Pro subscription, demo & reviews, admin)
+- ✅ **Stripe Pro subscription** ($2.99/mo, Flow B via emergentintegrations shared test key — Flow A sandbox unavailable
+  for country IN). `POST /payments/checkout`, `GET /payments/status/{id}`, `POST /webhook/stripe`;
+  `payment_transactions` ledger; on paid → `user.is_pro=True`. Amount is server-derived from the offer.
+- ✅ **Paywall**: first mission free; creating a 2nd+ mission returns 402 for non-entitled users → frontend routes to
+  `/upgrade`. `GET /billing/status` + `/auth/me` expose `entitled` and the 24h `offer` (50% off: $4.99 → $2.99).
+- ✅ **Upgrade page** with live 24h countdown, struck-through $4.99, Subscribe → Stripe Checkout; payment success/cancel
+  pages (success polls status, flips the user to Pro); sidebar "Upgrade to Pro" for non-entitled users.
+- ✅ **Admin/superuser**: `rehanarif78602@gmail.com` auto-flagged `is_admin` and treated as entitled (bypasses paywall).
+- ✅ **Landing**: hero visuals around the spiral (glow + floating roadmap/streak/coach cards), an animated Today's
+  Mission whose goal cycles every 3s; a **See demo** modal (one static example plan); **reviews** (4 cards, star ratings);
+  removed the "free / no credit card" line; refreshed example goals (Exam, Business, Spanish, UI/UX).
+- ✅ Hardening: checkout `origin_url` restricted to same host; offer fallback can't re-arm; `/auth/me` payload whitelisted.
+- ✅ Tested: backend 11/11 billing pytest pass; frontend 100% (demo, reviews, upgrade price/timer/Stripe redirect,
+  sidebar upgrade, onboarding→/upgrade on 402) (testing agent iteration_5). No functional bugs.
+  NOTE: recurring auto-billing is simplified to a $2.99 charge that grants Pro (test-mode limitation); Stripe hosted-page
+  card entry is manual/not automatable.
 - **P2**: Optional cap on the number of active goals; undo for permanent delete.
 - **P2**: TTL/auto-refresh for cached live resources so picks don't go stale.
 - **P2**: Real YouTube Data API drop-in (data model already supports it) if the user later provides a key.

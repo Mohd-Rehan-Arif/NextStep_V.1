@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, Navigate, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Target, GitBranch, ListChecks, Library, MessageSquareText,
-  TrendingUp, Compass, LogOut, Menu, X, Rocket, ChevronsUpDown, Check, Plus, Flame, Dumbbell,
+  TrendingUp, Compass, LogOut, Menu, X, Rocket, ChevronsUpDown, Check, Plus, Flame, Dumbbell, Crown,
 } from "lucide-react";
 import api from "../lib/api";
 import { useAuth } from "../context/AuthContext";
@@ -164,6 +164,11 @@ export default function Layout() {
           </div>
 
           <div className="border-t border-slate-100 pt-4">
+            {!user?.entitled && (
+              <button onClick={() => navigate("/upgrade")} data-testid="sidebar-upgrade" className="mb-3 flex w-full items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700">
+                <Crown className="h-4 w-4 text-mission-600" /> Upgrade to Pro
+              </button>
+            )}
             <div className="flex items-center gap-3 px-2">
               {user?.picture ? (
                 <img src={user.picture} alt="" className="h-8 w-8 rounded-full object-cover" />
