@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import ThemeToggle from "../components/ThemeToggle";
 import {
   Compass, ArrowRight, Route, ListChecks, Sparkles, TrendingUp,
   GraduationCap, Code2, Calculator, Briefcase, Languages, Palette, Flame,
-  Star, PlayCircle, Check,
+  Star, PlayCircle,
 } from "lucide-react";
 
 const REVIEWS = [
@@ -13,19 +14,6 @@ const REVIEWS = [
   { name: "Meera S.", role: "NEET student", stars: 4, text: "The weak-area prioritization is clutch. My mocks went up and I always know the next step." },
   { name: "Tom B.", role: "Founder", stars: 5, text: "Used it to learn the basics of running a business. Free resources only — no fluff, no upsells." },
 ];
-
-const DEMO = {
-  mission: "SAT 1500+ in 4 months",
-  sub: "From ~1100 today · 3 hrs/day · reading prioritized",
-  phases: ["Foundation", "Weak-Area Improvement", "Timed Practice", "Full Mock Tests"],
-  tasks: [
-    { t: "Learn: Heart of Algebra", m: "45 min", type: "Learn" },
-    { t: "Watch: Digital SAT Math full course", m: "35 min", type: "Watch" },
-    { t: "Practice 20 questions on Algebra", m: "40 min", type: "Practice" },
-    { t: "Mini assessment: Reading basics", m: "15 min", type: "Assess" },
-  ],
-  coach: "Start with Reading — it's your biggest score lever. Lock Heart of Algebra this week, then we tighten timing.",
-};
 
 const EXAMPLES = [
   { icon: Calculator, text: "I want to score 1500+ on the SAT in 4 months", tag: "SAT" },
@@ -54,6 +42,7 @@ const FEATURES = [
 
 export default function Landing() {
   const { login } = useAuth();
+  const navigate = useNavigate();
   const [goal, setGoal] = useState("");
   const [mIdx, setMIdx] = useState(0);
 
@@ -62,12 +51,15 @@ export default function Landing() {
     return () => clearInterval(t);
   }, []);
   const mission = HERO_MISSIONS[mIdx];
-  const [showDemo, setShowDemo] = useState(false);
 
   const start = (text) => {
     const value = (text || goal).trim();
     if (value) localStorage.setItem("nextstep_goal", value);
     login();
+  };
+
+  const enterDemo = () => {
+    navigate("/demo");
   };
 
   return (
@@ -82,12 +74,13 @@ export default function Landing() {
             <span className="font-display text-lg font-semibold">NextStep</span>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <button
-              onClick={() => setShowDemo(true)}
+              onClick={enterDemo}
               data-testid="nav-demo-btn"
               className="hidden rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400 sm:inline-flex sm:items-center sm:gap-1.5"
             >
-              <PlayCircle className="h-4 w-4" /> See demo
+              <PlayCircle className="h-4 w-4" /> Try live demo
             </button>
             <button
               onClick={() => login()}
@@ -137,8 +130,8 @@ export default function Landing() {
               </div>
             </div>
 
-            <button onClick={() => setShowDemo(true)} data-testid="hero-demo-btn" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 transition-colors hover:text-slate-900">
-              <PlayCircle className="h-4 w-4 text-mission-600" /> Watch a 30-second demo
+            <button onClick={enterDemo} data-testid="hero-demo-btn" className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 transition-colors hover:text-slate-900">
+              <PlayCircle className="h-4 w-4 text-mission-600" /> Explore a live interactive demo — no sign-up
             </button>
 
             <div className="mt-8">
@@ -296,48 +289,6 @@ export default function Landing() {
           ))}
         </div>
       </section>
-
-      <Dialog open={showDemo} onOpenChange={setShowDemo}>
-        <DialogContent className="max-w-lg" data-testid="demo-dialog">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <span className="rounded-full bg-mission-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-mission-700">Demo</span>
-              A real NextStep plan
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="rounded-xl bg-slate-900 p-4 text-white">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-mission-600">Mission</p>
-              <p className="mt-1 font-display text-lg font-semibold">{DEMO.mission}</p>
-              <p className="text-xs text-slate-300">{DEMO.sub}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {DEMO.phases.map((p, i) => (
-                <span key={p} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
-                  <span className="font-mono text-slate-400">{i + 1}</span>{p}
-                </span>
-              ))}
-            </div>
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Today's Mission</p>
-              <div className="mt-2 space-y-2">
-                {DEMO.tasks.map((t) => (
-                  <div key={t.t} className="flex items-center gap-3 rounded-lg border border-slate-200 p-2.5">
-                    <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full border border-slate-300"><Check className="h-3 w-3 text-slate-300" /></span>
-                    <span className="flex-1 text-sm text-slate-700">{t.t}</span>
-                    <span className="font-mono text-xs text-slate-400">{t.m}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-start gap-2 rounded-lg bg-brand-50/60 p-3">
-              <Sparkles className="mt-0.5 h-4 w-4 flex-none text-brand-600" />
-              <p className="text-xs leading-relaxed text-slate-600">{DEMO.coach}</p>
-            </div>
-            <button onClick={() => { setShowDemo(false); login(); }} data-testid="demo-cta" className="w-full rounded-full bg-slate-900 px-5 py-2.5 text-sm font-medium text-white hover:bg-slate-700">Build my own plan</button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       <footer className="border-t border-slate-200 py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-5 text-xs text-slate-400 sm:flex-row sm:px-8">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { API } from "../lib/api";
 import api from "../lib/api";
+import { isDemo, demoCoachReply } from "../lib/demoData";
 import { useGoal } from "../context/GoalContext";
 import { Sparkles, Send, Compass } from "lucide-react";
 
@@ -36,6 +37,26 @@ export default function CoachPage() {
     setInput("");
     setMessages((m) => [...m, { role: "user", content: msg }, { role: "assistant", content: "" }]);
     setStreaming(true);
+
+    // Demo mode: stream a canned, plan-aware reply with zero backend / credits.
+    if (isDemo()) {
+      const full = demoCoachReply(msg);
+      const words = full.split(" ");
+      let acc = "";
+      for (let i = 0; i < words.length; i++) {
+        acc += (i ? " " : "") + words[i];
+        setMessages((m) => {
+          const copy = [...m];
+          copy[copy.length - 1] = { role: "assistant", content: acc };
+          return copy;
+        });
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise((r) => setTimeout(r, 28));
+      }
+      setStreaming(false);
+      return;
+    }
+
     try {
       const res = await fetch(`${API}/goals/${goalId}/coach`, {
         method: "POST",

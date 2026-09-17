@@ -89,3 +89,133 @@ code, .font-mono {
 @media (prefers-reduced-motion: reduce) {
     * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ============================================================
+   DARK MODE
+   The app was built with a fixed slate/white palette, so we remap
+   those exact utilities under .dark into a cohesive dark scheme.
+   .dark ancestor selectors out-specify the base utilities.
+   ============================================================ */
+.dark body { background-color: #0b0d10; color: #e2e8f0; }
+
+.dark :root, .dark {
+    --background: 220 14% 6%;
+    --foreground: 210 20% 92%;
+    --card: 222 13% 11%;
+    --card-foreground: 210 20% 92%;
+    --popover: 222 13% 11%;
+    --popover-foreground: 210 20% 92%;
+    --primary: 210 20% 92%;
+    --primary-foreground: 220 14% 6%;
+    --secondary: 220 12% 16%;
+    --secondary-foreground: 210 20% 92%;
+    --muted: 220 12% 16%;
+    --muted-foreground: 215 12% 60%;
+    --accent: 220 12% 18%;
+    --accent-foreground: 210 20% 92%;
+    --border: 220 10% 20%;
+    --input: 220 10% 20%;
+}
+
+/* Surfaces */
+.dark .bg-\[\#FAFAF9\],
+.dark .bg-\[\#FAFAF9\]\/80,
+.dark .bg-\[\#FAFAF9\]\/60 { background-color: #0b0d10 !important; }
+.dark .bg-white,
+.dark .bg-white\/90,
+.dark .bg-white\/60,
+.dark .bg-white\/50 { background-color: #16181d !important; }
+.dark .bg-white\/5 { background-color: rgba(255,255,255,0.05) !important; }
+.dark .bg-slate-50,
+.dark .bg-slate-50\/60,
+.dark .bg-slate-50\/50 { background-color: #1b1e24 !important; }
+.dark .bg-slate-100 { background-color: #22262e !important; }
+.dark .bg-slate-200 { background-color: #2a2f39 !important; }
+.dark .bg-slate-900 { background-color: #2b313c !important; }
+.dark .bg-slate-900\/30 { background-color: rgba(0,0,0,0.6) !important; }
+.dark .bg-black\/80 { background-color: rgba(0,0,0,0.85) !important; }
+
+/* Hover surfaces */
+.dark .hover\:bg-slate-700:hover { background-color: #3a4250 !important; }
+.dark .hover\:bg-slate-100:hover { background-color: #22262e !important; }
+.dark .hover\:bg-slate-50:hover { background-color: #1b1e24 !important; }
+.dark .hover\:bg-white:hover { background-color: #1b1e24 !important; }
+.dark .hover\:bg-brand-50:hover { background-color: rgba(99,102,241,0.16) !important; }
+
+/* Text */
+.dark .text-slate-900 { color: #f1f5f9 !important; }
+.dark .text-slate-800 { color: #e2e8f0 !important; }
+.dark .text-slate-700 { color: #cbd5e1 !important; }
+.dark .text-slate-600 { color: #a7b0bd !important; }
+.dark .text-slate-500 { color: #8b95a3 !important; }
+.dark .text-slate-400 { color: #6b7480 !important; }
+.dark .text-slate-300 { color: #545b66 !important; }
+.dark .text-slate-200 { color: #3f4650 !important; }
+.dark .group:hover .group-hover\:text-slate-500 { color: #8b95a3 !important; }
+.dark .hover\:text-slate-900:hover { color: #f1f5f9 !important; }
+.dark .hover\:text-slate-700:hover { color: #cbd5e1 !important; }
+
+/* Borders */
+.dark .border-slate-200,
+.dark .border-slate-200\/70 { border-color: #2a2f39 !important; }
+.dark .border-slate-100 { border-color: #23272f !important; }
+.dark .border-slate-300 { border-color: #333a45 !important; }
+.dark .border-slate-400 { border-color: #3d4450 !important; }
+.dark .border-slate-900 { border-color: #4b5563 !important; }
+.dark .ring-slate-200 { --tw-ring-color: #2a2f39 !important; }
+.dark .hover\:border-slate-300:hover,
+.dark .hover\:border-slate-400:hover { border-color: #4b5563 !important; }
+.dark .hover\:border-slate-900:hover { border-color: #64748b !important; }
+
+/* Accent tint backgrounds → translucent so they read on dark */
+.dark .bg-brand-50, .dark .bg-brand-50\/60 { background-color: rgba(99,102,241,0.14) !important; }
+.dark .bg-brand-100 { background-color: rgba(99,102,241,0.2) !important; }
+.dark .bg-mission-50, .dark .bg-mission-50\/40 { background-color: rgba(229,77,46,0.16) !important; }
+.dark .bg-emerald-50, .dark .bg-emerald-50\/60 { background-color: rgba(16,185,129,0.14) !important; }
+.dark .bg-amber-50 { background-color: rgba(245,158,11,0.14) !important; }
+.dark .bg-rose-50, .dark .bg-rose-50\/60 { background-color: rgba(244,63,94,0.14) !important; }
+.dark .bg-violet-50 { background-color: rgba(139,92,246,0.14) !important; }
+.dark .bg-blue-50 { background-color: rgba(59,130,246,0.14) !important; }
+.dark .bg-purple-50 { background-color: rgba(168,85,247,0.14) !important; }
+.dark .bg-cyan-50 { background-color: rgba(6,182,212,0.14) !important; }
+.dark .bg-green-50 { background-color: rgba(34,197,94,0.14) !important; }
+
+/* Accent text (dark shades) → lighter so they stay legible */
+.dark .text-brand-700, .dark .text-brand-600 { color: #a5b4fc !important; }
+.dark .text-mission-700 { color: #fca98f !important; }
+.dark .text-mission-600 { color: #f6987b !important; }
+.dark .text-emerald-700 { color: #6ee7b7 !important; }
+.dark .text-emerald-600 { color: #34d399 !important; }
+.dark .text-amber-700 { color: #fcd34d !important; }
+.dark .text-rose-700 { color: #fda4af !important; }
+.dark .text-rose-600 { color: #fb7185 !important; }
+.dark .text-blue-700 { color: #93c5fd !important; }
+.dark .text-purple-700 { color: #d8b4fe !important; }
+.dark .text-cyan-700 { color: #67e8f9 !important; }
+.dark .text-green-700 { color: #86efac !important; }
+
+/* Accent tint borders */
+.dark .border-mission-100 { border-color: rgba(229,77,46,0.3) !important; }
+.dark .border-mission-200 { border-color: rgba(229,77,46,0.4) !important; }
+.dark .border-emerald-100 { border-color: rgba(16,185,129,0.3) !important; }
+.dark .border-rose-100 { border-color: rgba(244,63,94,0.3) !important; }
+
+/* Landing ambient glow: kill the white band on dark */
+.dark .via-white { --tw-gradient-via: transparent !important; }
+
+/* Grid background lines */
+.dark .grid-bg {
+    background-image:
+        linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px);
+}
+.dark .dotted-line {
+    background-image: linear-gradient(to bottom, #3d4450 40%, transparent 0%);
+}
+
+/* Native selects & options */
+.dark select { background-color: #16181d; color: #e2e8f0; }
+.dark option { background-color: #16181d; color: #e2e8f0; }
+
+/* Inputs placeholder legibility */
+.dark input::placeholder, .dark textarea::placeholder { color: #6b7480; }

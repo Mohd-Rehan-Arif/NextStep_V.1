@@ -7,6 +7,9 @@ import {
 import api from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { GoalContext } from "../context/GoalContext";
+import { isDemo } from "../lib/demoData";
+import ThemeToggle from "./ThemeToggle";
+import DemoBanner from "./DemoBanner";
 import Loader from "./common/Loader";
 
 const NAV = [
@@ -181,6 +184,7 @@ export default function Layout() {
                 <p className="truncate text-sm font-medium text-slate-900">{user?.name || "You"}</p>
                 <p className="truncate text-xs text-slate-400">{user?.email}</p>
               </div>
+              <ThemeToggle className="h-8 w-8" />
               <button onClick={logout} className="text-slate-400 hover:text-slate-700" aria-label="Sign out" data-testid="logout-btn">
                 <LogOut className="h-4 w-4" />
               </button>
@@ -196,9 +200,12 @@ export default function Layout() {
             </div>
             <span className="font-display text-base font-semibold text-slate-900">NextStep</span>
           </button>
-          <button onClick={() => setMobileOpen(true)} aria-label="Open menu" data-testid="mobile-menu-btn">
-            <Menu className="h-5 w-5 text-slate-700" />
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle className="h-8 w-8" />
+            <button onClick={() => setMobileOpen(true)} aria-label="Open menu" data-testid="mobile-menu-btn">
+              <Menu className="h-5 w-5 text-slate-700" />
+            </button>
+          </div>
         </div>
 
         {/* Mobile drawer */}
@@ -225,6 +232,7 @@ export default function Layout() {
 
         {/* Main content */}
         <main className="lg:pl-64">
+          {isDemo() && <DemoBanner />}
           <div className="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:py-12">
             <Outlet />
           </div>
